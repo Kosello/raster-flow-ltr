@@ -1,10 +1,26 @@
 # Raster Flow LTR
 
-**An independent performance fork of [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17).** The focus is keeping the map responsive while a new view is being drawn. Development and testing have focused on Windows x64, Qt 5.15.13 and local files.
-
-**AI-assisted development.** This fork was developed with the help of OpenAI Codex. It contributed to code analysis, implementation, automated tests, benchmark evaluation and documentation. These changes do not integrate an AI model or service into QGIS. Please review and test the code before production use.
+**An independent performance fork of [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17).** Development and testing have focused on Windows x64, Qt 5.15.13 and local files.
 
 [Deutsch](raster-flow/README.de.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
+
+## Why this repository exists
+
+Raster Flow LTR is for people who edit and inspect large maps all day. Imagine checking a building footprint against several overlapping aerial images. You zoom in, drag the map again before it finishes drawing, move a vertex and undo the edit. The goal is to keep each of those actions responsive, even when reading the imagery and drawing thousands of features takes seconds.
+
+This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing changes to the renderer and data providers. It gives developers a place to reproduce a slowdown, compare implementations on the same project and inspect exactly what changed. The priority is reducing repeated waits during work. Application startup and small wins on isolated benchmarks come later.
+
+| When you… | What the fork aims to do | How we check it |
+| --- | --- | --- |
+| Zoom or pan several times in a row | Cancel obsolete reads, show useful intermediate images and give the latest view priority | Measure pauses in the UI event loop separately from time to a finished map |
+| Edit dense points, lines or buildings over imagery | Avoid redrawing unaffected layers while keeping selections, labels and edits current | Compare rendered images before and after edits, undo, scale changes and cancellation |
+| Process large tables or spatial joins | Reduce unnecessary reads and repeated comparisons | Compare feature counts, matched and unmatched records, attributes and geometry |
+
+**A faster result must still be correct.** We compare final images and data with the reference, track peak memory and repeat runs in alternating order. A shorter render time can hide a longer UI freeze. The [raster overview experiment](raster-flow/PERFORMANCE.md#separate-experiment-and-open-work) shows why we report both. Compatibility with standard QGIS projects and data formats is a design goal. This repository does not introduce a separate project format.
+
+**Next priorities.** Reduce full-resolution raster reads when zoomed out, then profile dense polygon rendering. Any new approach should preserve exact output for detailed work and exports. These are development targets, not promises of a particular speedup on every machine.
+
+**AI-assisted development.** This fork was developed with the help of OpenAI Codex. It contributed to code analysis, implementation, automated tests, benchmark evaluation and documentation. These changes do not integrate an AI model or service into QGIS. Please review and test the code before production use.
 
 > **Experimental source release.** This is an independent fork maintained by [Kosello](https://github.com/Kosello). This project is unaffiliated with QGIS.org. Use a separate profile and copies of projects while testing. The version number identifies the upstream base. Fixes from later QGIS releases are not automatically included.
 

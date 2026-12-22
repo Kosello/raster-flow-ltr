@@ -1,10 +1,26 @@
 # Raster Flow LTR
 
-Raster Flow LTR ist ein unabhängiger, experimenteller Fork von [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17). Ziel ist, dass du während des Kartenaufbaus weiter zoomen, verschieben und bearbeiten kannst. Der Schwerpunkt liegt auf Windows x64 und lokalen Daten. Der Fork ist keine offizielle QGIS-Ausgabe.
-
-**Mit KI weiterentwickelt.** Bei der Weiterentwicklung dieses Forks kam OpenAI Codex zum Einsatz. Die KI unterstützte die Quellcodeanalyse, die Umsetzung der Optimierungen, automatisierte Tests, die Auswertung der Messungen und die Dokumentation. Der Fork fügt QGIS keine KI-Funktion hinzu. Vor dem produktiven Einsatz sollten die Änderungen unabhängig geprüft und mit eigenen Testdaten erprobt werden.
+Raster Flow LTR ist ein unabhängiger, experimenteller Fork von [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17). Der Schwerpunkt liegt auf Windows x64 und lokalen Daten. Der Fork ist keine offizielle QGIS-Ausgabe.
 
 [Projektseite](../README.md) · [Bauanleitung und Tests](BUILD.md) · [Messwerte und Grenzen](PERFORMANCE.md) · [Originaldokumentation](../README.upstream.md)
+
+## Wozu gibt es dieses Repository?
+
+Raster Flow LTR richtet sich an Menschen, die täglich große Karten prüfen und bearbeiten. Stell dir vor, du vergleichst Gebäudeumrisse mit mehreren übereinanderliegenden Luftbildern. Du zoomst hinein, verschiebst die Karte noch während des Bildaufbaus, versetzt einen Stützpunkt und machst die Änderung rückgängig. **Du sollst bei jedem Schritt weiterarbeiten können, auch wenn QGIS im Hintergrund noch große Datenmengen verarbeitet.**
+
+QGIS 3.44.17 dient als feste Vergleichsbasis. Das Repository macht die Änderungen am Kartenaufbau und am Datenzugriff nachvollziehbar. Entwickler können einen Engpass mit demselben Projekt reproduzieren, verschiedene Lösungen vergleichen und die Bildqualität und Daten prüfen. Vorrang haben Wartezeiten, die beim Arbeiten immer wieder auftreten. Programmstart und kleine Vorteile in Einzelmessungen kommen später.
+
+| Arbeitsablauf | Ziel | Woran wir den Erfolg messen |
+| --- | --- | --- |
+| Mehrmals hintereinander zoomen und verschieben | Überholte Lesevorgänge abbrechen, früh eine brauchbare Vorschau anzeigen und den aktuellen Ausschnitt bevorzugen | Bedienpausen und Zeit bis zur fertigen Karte getrennt messen |
+| Viele Gebäude, Linien oder Punkte über Luftbildern bearbeiten | Unveränderte Ebenen wiederverwenden, Auswahl und Beschriftung aktuell halten | Kartenbilder nach Bearbeitung, Rückgängig, Maßstabswechsel und Abbruch vergleichen |
+| Große Tabellen oder räumliche Daten verknüpfen | Unnötige Lesevorgänge und Mehrfachvergleiche vermeiden | Treffer, nicht zugeordnete Objekte, Attribute und Geometrien prüfen |
+
+**Ein schnelleres Ergebnis muss fachlich stimmen.** Wir vergleichen Endbilder und Daten mit der Referenz, messen Speicherspitzen und wiederholen die Läufe in wechselnder Reihenfolge. Eine Karte kann früher fertig sein und trotzdem die Bedienung länger blockieren. Der [Versuch mit Rasterübersichten](PERFORMANCE.md#separate-experiment-and-open-work) zeigt genau diesen Zielkonflikt. Bestehende QGIS-Projekte und Datenformate sollen kompatibel bleiben. Der Fork führt kein eigenes Projektformat ein.
+
+**Als Nächstes** wollen wir bei kleinen Maßstäben weniger Rasterdaten in voller Auflösung einlesen und danach das Zeichnen dichter Gebäudeebenen untersuchen. Für Detailarbeit und Exporte soll die exakte Darstellung erhalten bleiben. Das sind Entwicklungsziele. Der tatsächliche Nutzen hängt von Projekt und Hardware ab.
+
+**Mit KI weiterentwickelt.** Bei der Weiterentwicklung dieses Forks kam OpenAI Codex zum Einsatz. Die KI unterstützte die Quellcodeanalyse, die Umsetzung der Optimierungen, automatisierte Tests, die Auswertung der Messungen und die Dokumentation. Der Fork fügt QGIS keine KI-Funktion hinzu. Vor dem produktiven Einsatz sollten die Änderungen unabhängig geprüft und mit eigenen Testdaten erprobt werden.
 
 ## Was ist enthalten?
 
