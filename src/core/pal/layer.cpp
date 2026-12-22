@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /*
  *   libpal - Automated Placement of Labels Library
  *
@@ -34,6 +35,7 @@
 #include "geomfunction.h"
 #include "util.h"
 #include "qgslabelingengine.h"
+#include "qgslabelrectangle_p.h"
 #include "qgslogger.h"
 
 #include <cmath>
@@ -110,8 +112,12 @@ bool Layer::registerFeature( QgsLabelFeature *lf )
   GEOSContextHandle_t geosctxt = QgsGeosContext::get();
 
   const bool featureGeomIsObstacleGeom = lf->obstacleSettings().obstacleGeometry().isNull();
+  const bool labelWellDefined = ( lf->size().width() > 0.0000001 && lf->size().height() > 0.0000001 );
 
-  while ( !simpleGeometries->isEmpty() )
+  // A zero-size label with its own separate obstacle has no use for
+  // the primary geometry. Still process every obstacle below.
+  while ( ( ( mLabelLayer && labelWellDefined ) || ( lf->obstacleSettings().isObstacle() && featureGeomIsObstacleGeom ) )
+          && !simpleGeometries->isEmpty() )
   {
     const GEOSGeometry *geom = simpleGeometries->takeFirst();
 
@@ -142,9 +148,6 @@ bool Layer::registerFeature( QgsLabelFeature *lf )
     {
       continue;
     }
-
-    // is the feature well defined?  TODO Check epsilon
-    const bool labelWellDefined = ( lf->size().width() > 0.0000001 && lf->size().height() > 0.0000001 );
 
     if ( lf->obstacleSettings().isObstacle() && featureGeomIsObstacleGeom )
     {
@@ -204,7 +207,7 @@ bool Layer::registerFeature( QgsLabelFeature *lf )
       }
 
       // ignore invalid geometries (e.g. polygons with self-intersecting rings)
-      if ( GEOSisValid_r( geosctxt, geom.get() ) != 1 ) // 0=invalid, 1=valid, 2=exception
+      if ( !QgsLabelRectangle::isRectangle( *it ) && GEOSisValid_r( geosctxt, geom.get() ) != 1 ) // 0=invalid, 1=valid, 2=exception
       {
         // this shouldn't happen -- we have already checked this while registering the feature
         QgsDebugError( QStringLiteral( "Obstacle geometry passed to PAL labeling engine is not valid! %1" ).arg( ( *it )->asWkt() ) );

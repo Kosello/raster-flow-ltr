@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsvectorlayerrenderer.cpp
   --------------------------------------
@@ -42,6 +43,19 @@
 #include "qgssettingsentryimpl.h"
 #include "qgsruntimeprofiler.h"
 #include "qgsapplication.h"
+#include "qgseditlinebands_p.h"
+#include "qgslabelrendercache_p.h"
+#include <QScopedValueRollback>
+#include "qgsfillsymbol.h"
+#include "qgsfillsymbollayer.h"
+#include "qgsmarkersymbol.h"
+#include "qgsmarkersymbollayer.h"
+#include "qgssymbolrendercontext.h"
+#include "qgslinesymbol.h"
+#include "qgslinesymbollayer.h"
+#include <QSemaphore>
+#include <QThreadPool>
+#include <exception>
 
 #include <QPicture>
 #include <QTimer>
@@ -510,6 +524,340 @@ bool QgsVectorLayerRenderer::renderInternal( QgsFeatureRenderer *renderer, int r
 }
 
 
+namespace
+{
+  QgsSymbol *simpleEditSymbol( QgsFeatureRenderer *renderer, QgsRenderContext &context )
+  {
+    QPainter *p = context.painter();
+    if ( !p || !p->isActive() || p->hasClipping()
+         || p->opacity() != 1 || p->compositionMode() != QPainter::CompositionMode_SourceOver
+         || p->brush().style() != Qt::NoBrush || !context.coordinateTransform().isShortCircuited() || context.mapToPixel().mapRotation() != 0
+         || context.hasRenderedFeatureHandlers() || context.featureFilterProvider() || context.maskPainter()
+         || !context.disabledSymbolLayersV2().isEmpty() || !context.featureClipGeometry().isEmpty()
+         || context.testFlag( Qgis::RenderContextFlag::SkipSymbolRendering )
+         || typeid( *renderer ) != typeid( QgsSingleSymbolRenderer )
+         || ( renderer->paintEffect() && renderer->paintEffect()->enabled() )
+         || renderer->dataDefinedProperties().hasActiveProperties() || renderer->referenceScale() > 0 )
+      return nullptr;
+    const QImage *img = dynamic_cast<const QImage *>( p->device() );
+    if ( !img || img->width() < 512 || img->format() != QImage::Format_ARGB32_Premultiplied )
+      return nullptr;
+    // The device transform must consist solely of Qt's native DPI scale.
+    // Geometry and symbol sizes remain in logical painter coordinates.
+    const qreal scale = img->devicePixelRatioF();
+    if ( ( scale != 1 && scale != 1.25 && scale != 1.5 && scale != 2 )
+         || scale != context.devicePixelRatio() || p->deviceTransform() != QTransform::fromScale( scale, scale )
+         || img->sizeInBytes() > ( scale == 1 ? 12 : 36 ) * 1024 * 1024 )
+      return nullptr;
+    QgsSymbol *symbol = static_cast<QgsSingleSymbolRenderer *>( renderer )->symbol();
+    if ( !symbol || symbol->symbolLayerCount() != 1
+         || symbol->hasDataDefinedProperties() || symbol->animationSettings().isAnimated()
+         || ( symbol->bufferSettings() && symbol->bufferSettings()->enabled() ) )
+      return nullptr;
+    const QgsSymbolLayer *sl = symbol->symbolLayer( 0 );
+    if ( !sl || !sl->enabled() || !context.isSymbolLayerEnabled( sl ) || sl->hasDataDefinedProperties()
+         || context.symbolLayerHasClipGeometries( sl->id() ) || ( sl->paintEffect() && sl->paintEffect()->enabled() ) )
+      return nullptr;
+    return symbol;
+  }
+
+  struct EditShape
+  {
+    QgsFeature feature;
+    double left;
+    double right;
+    bool selected;
+    bool marker;
+  };
+
+  // Shared between all high-DPI layer jobs. Never wait for another job
+  // to release its images from inside the global rendering thread pool.
+  QSemaphore sScaledBandBytes( 64 * 1024 * 1024 );
+
+  // Paint bounded blocks from a single iterator in disjoint columns. Each
+  // pixel sees the original feature order, including at crossings.
+  class EditShapeBatch
+  {
+    public:
+      static bool supported( QgsSymbol *symbol, Qgis::GeometryType type, QgsRenderContext &context, double markerSize )
+      {
+        const double marker = context.convertToPainterUnits( markerSize, Qgis::RenderUnit::Millimeters );
+        if ( !std::isfinite( marker ) || marker < 0 || marker > 16 )
+          return false;
+        const QgsSymbolLayer *sl = symbol->symbolLayer( 0 );
+        if ( type == Qgis::GeometryType::Polygon && typeid( *symbol ) == typeid( QgsFillSymbol ) && typeid( *sl ) == typeid( QgsSimpleFillSymbolLayer ) )
+        {
+          const auto *fill = static_cast<const QgsSimpleFillSymbolLayer *>( sl );
+          const double width = context.convertToPainterUnits( fill->strokeWidth(), fill->strokeWidthUnit(), fill->strokeWidthMapUnitScale() );
+          return fill->brushStyle() == Qt::SolidPattern && fill->offset().isNull()
+                 && ( fill->strokeStyle() == Qt::NoPen || fill->strokeStyle() == Qt::SolidLine )
+                 && ( fill->penJoinStyle() == Qt::BevelJoin || fill->penJoinStyle() == Qt::RoundJoin )
+                 && width >= 0 && width <= 12;
+        }
+        if ( type != Qgis::GeometryType::Line || typeid( *symbol ) != typeid( QgsLineSymbol ) || typeid( *sl ) != typeid( QgsSimpleLineSymbolLayer ) )
+          return false;
+        const auto *line = static_cast<const QgsSimpleLineSymbolLayer *>( sl );
+        const double width = context.convertToPainterUnits( line->width(), line->widthUnit(), line->widthMapUnitScale() );
+        return line->penStyle() == Qt::SolidLine && !line->useCustomDashPattern()
+               && ( line->penJoinStyle() == Qt::BevelJoin || line->penJoinStyle() == Qt::RoundJoin )
+               && line->offset() == 0 && line->trimDistanceStart() == 0 && line->trimDistanceEnd() == 0
+               && width >= 0 && width <= 12;
+      }
+
+      EditShapeBatch( QgsRenderContext &context, QgsFeatureRenderer *renderer, const QgsFields &fields,
+                     Qgis::VertexMarkerType markerType, double markerSize, bool setFeature, Qgis::GeometryType type )
+        : mContext( context ), mRenderer( renderer ), mFields( fields ), mMarkerType( markerType ),
+          mMarkerSize( markerSize ), mSetFeature( setFeature ), mType( type ),
+          mDeviceScale( context.painter()->device()->devicePixelRatioF() )
+      {
+        mElapsed.start();
+        mItems.reserve( BLOCK_SIZE );
+      }
+
+      ~EditShapeBatch()
+      {
+        // Also join on exceptions during iteration or cloning.
+        join();
+      }
+
+      bool append( const QgsFeature &feature, bool selected, bool marker )
+      {
+        const QgsGeometry geom = feature.geometry();
+        const Qgis::WkbType wkb = geom.wkbType();
+        // For slow providers or unusually large frames return to progressive
+        // rendering, so previews are never held back by a long input stream.
+        if ( ( mItems.size() % 128 == 0 && mElapsed.elapsed() >= 120 )
+             || ( mType == Qgis::GeometryType::Polygon
+                  ? wkb != Qgis::WkbType::Polygon && wkb != Qgis::WkbType::MultiPolygon
+                  : wkb != Qgis::WkbType::LineString && wkb != Qgis::WkbType::MultiLineString )
+             || geom.constGet()->nCoordinates() > 1024 )
+          return false;
+        const int bytes = feature.approximateMemoryUsage();
+        if ( bytes < 0 || ( mBytes += bytes ) > 4 * 1024 * 1024 )
+          return false;
+        const QgsRectangle bounds = geom.boundingBox();
+        if ( !bounds.isFinite() || bounds.isNull() )
+          return false;
+        // No rotation or reprojection. Include the maximum stroke and
+        // vertex marker footprint plus a margin for antialiasing.
+        const QgsMapToPixel &map = mContext.mapToPixel();
+        const double left = ( map.transform( bounds.xMinimum(), bounds.yMinimum() ).x() - ( marker ? 20 : 14 ) ) * mDeviceScale;
+        const double right = ( map.transform( bounds.xMaximum(), bounds.yMaximum() ).x() + ( marker ? 20 : 14 ) ) * mDeviceScale;
+        if ( !std::isfinite( left ) || !std::isfinite( right ) || left < -1e6 || right > 1e6 )
+          return false;
+        // A few wide features may span several bands. Avoid duplicating work
+        // on a layer dominated by such features.
+        if ( right - left > mContext.painter()->device()->width() / 3 && ++mWide > 64 )
+          return false;
+        mItems.push_back( { feature, left, right, selected, marker } );
+        if ( mItems.size() == BLOCK_SIZE )
+        {
+          dispatch();
+          if ( mError )
+            std::rethrow_exception( mError );
+        }
+        return true;
+      }
+
+      void flush()
+      {
+        if ( !mItems.empty() && !mContext.renderingStopped() )
+          dispatch();
+        join();
+        if ( mError )
+          std::rethrow_exception( mError );
+        if ( mBands.empty() || mContext.renderingStopped() )
+          return;
+        QPainter *painter = mContext.painter();
+        QgsScopedQPainterState save( painter );
+        painter->setCompositionMode( QPainter::CompositionMode_Source );
+        // Band edges are integer device pixels, including at fractional
+        // display scales. Blit exactly once without scaling the source.
+        if ( mDeviceScale != 1 )
+          painter->scale( 1.0 / mDeviceScale, 1.0 / mDeviceScale );
+        for ( const auto &band : mBands )
+        {
+          const QRect rect( band->first, 0, band->last - band->first, band->image.height() );
+          painter->drawImage( rect, band->image, rect );
+        }
+      }
+
+    private:
+      // One block can be in flight while the caller reads the next one.
+      static constexpr size_t BLOCK_SIZE = 1024;
+      struct Band
+      {
+        int reserved = 0;
+        ~Band()
+        {
+          if ( reserved )
+          {
+            image = QImage();
+            sScaledBandBytes.release( reserved );
+          }
+        }
+
+        QImage image;
+        int first = 0;
+        int last = 0;
+        std::unique_ptr<QgsFeatureRenderer> renderer;
+        std::unique_ptr<QgsRenderContext> context;
+        QSemaphore done;
+        bool started = false;
+        std::exception_ptr error;
+      };
+
+      void prepare()
+      {
+        mPrepared = true;
+        QThreadPool *pool = QThreadPool::globalInstance();
+        const QImage &target = *static_cast<const QImage *>( mContext.painter()->device() );
+        mWidth = target.width();
+        if ( mItems.size() < 768 )
+          return;
+        const int budget = mDeviceScale == 1 ? 24 * 1024 * 1024 : sScaledBandBytes.available();
+        const int workers = std::min( { 3, pool->maxThreadCount() - pool->activeThreadCount(),
+                                        static_cast<int>( budget / target.sizeInBytes() ),
+                                        static_cast<int>( mItems.size() / 300 ) } );
+        mHints = mContext.painter()->renderHints();
+        for ( int i = 0; i < workers; ++i )
+        {
+          auto band = std::make_shared<Band>();
+          if ( mDeviceScale != 1 )
+          {
+            const int bytes = static_cast<int>( target.sizeInBytes() );
+            if ( !sScaledBandBytes.tryAcquire( bytes ) )
+              break;
+            band->reserved = bytes;
+          }
+          // Keep identical device coordinates. Clipping or translating the
+          // pen paths to tile origins changes antialiasing near tile edges.
+          band->image = QImage( target.size(), target.format() );
+          if ( band->image.isNull() )
+            break;
+          band->image.setDevicePixelRatio( mDeviceScale );
+          band->image.setDotsPerMeterX( target.dotsPerMeterX() );
+          band->image.setDotsPerMeterY( target.dotsPerMeterY() );
+          band->last = mWidth;
+          band->first = target.width() * ( workers - i ) / ( workers + 1 );
+          mWidth = band->first;
+          mBands.emplace_back( std::move( band ) );
+        }
+      }
+
+      void join()
+      {
+        for ( auto &band : mBands )
+        {
+          if ( band->started )
+          {
+            band->done.acquire();
+            band->started = false;
+            if ( band->error )
+              mError = band->error;
+          }
+        }
+      }
+
+      void dispatch()
+      {
+        join();
+        if ( mError || mContext.renderingStopped() )
+          return;
+        if ( !mPrepared )
+          prepare();
+        mItems.swap( mDrawing );
+        mItems.clear();
+        mBytes = 0;
+        mWide = 0;
+        const bool first = mFirst;
+        mFirst = false;
+
+        for ( const auto &band : mBands )
+        {
+          // A renderer belongs to the thread in which it was started. The
+          // pool may choose a different thread for the next block.
+          band->renderer.reset( mRenderer->clone() );
+          band->renderer->setVertexMarkerAppearance( mMarkerType, mMarkerSize );
+          band->context = std::make_unique<QgsRenderContext>( mContext );
+          band->context->setPainter( nullptr );
+          auto draw = [this, band, first]
+          {
+            try
+            {
+              if ( first )
+                band->image.fill( 0 );
+              QPainter p( &band->image );
+              p.setRenderHints( mHints );
+              band->context->setPainter( &p );
+              band->renderer->startRender( *band->context, mFields );
+              paint( *band->renderer, *band->context, band->first, band->last );
+              band->renderer->stopRender( *band->context );
+              band->context->setPainter( nullptr );
+            }
+            catch ( ... )
+            {
+              band->error = std::current_exception();
+            }
+          };
+          std::unique_ptr<QRunnable> task( QRunnable::create( [band, draw]
+          {
+            draw();
+            band->done.release();
+          } ) );
+          // Never queue a nested task. The entire pool may already be
+          // occupied by other layer jobs which are waiting for completion.
+          if ( QThreadPool::globalInstance()->tryStart( task.get() ) )
+          {
+            task.release();
+            band->started = true;
+          }
+          else
+          {
+            draw();
+            if ( band->error )
+              mError = band->error;
+          }
+        }
+        paint( *mRenderer, mContext, 0, mWidth );
+      }
+
+      void paint( QgsFeatureRenderer &renderer, QgsRenderContext &context, int first, int last ) const
+      {
+        for ( const EditShape &item : mDrawing )
+        {
+          if ( context.renderingStopped() )
+            break;
+          if ( !mBands.empty() && ( item.right < first || item.left >= last ) )
+            continue;
+          if ( mSetFeature )
+            context.expressionContext().setFeature( item.feature );
+          renderer.renderFeature( item.feature, context, -1, item.selected, item.marker );
+        }
+      }
+
+      QgsRenderContext &mContext;
+      QgsFeatureRenderer *mRenderer;
+      const QgsFields &mFields;
+      Qgis::VertexMarkerType mMarkerType;
+      double mMarkerSize;
+      bool mSetFeature;
+      Qgis::GeometryType mType;
+      const qreal mDeviceScale;
+      bool mPrepared = false;
+      bool mFirst = true;
+      QElapsedTimer mElapsed;
+      int mWide = 0;
+      int mWidth = 0;
+      qint64 mBytes = 0;
+      std::exception_ptr mError;
+      QPainter::RenderHints mHints;
+      std::vector<std::shared_ptr<Band>> mBands;
+      std::vector<EditShape> mItems;
+      std::vector<EditShape> mDrawing;
+  };
+}
+
 void QgsVectorLayerRenderer::drawRenderer( QgsFeatureRenderer *renderer, QgsFeatureIterator &fit )
 {
   QElapsedTimer timer;
@@ -532,6 +880,49 @@ void QgsVectorLayerRenderer::drawRenderer( QgsFeatureRenderer *renderer, QgsFeat
   if ( mSelectionSymbol && isMainRenderer )
     mSelectionSymbol->startRender( context, mFields );
 
+  std::unique_ptr<QgsLabelRenderCache> labelCache;
+  if ( isMainRenderer && mLabelProvider && !mDiagramProvider
+       && typeid( *mLabelProvider ) == typeid( QgsVectorLayerLabelProvider ) )
+  {
+    const QgsPalLayerSettings &settings = mLabelProvider->settings();
+    const QgsTextFormat format = settings.format();
+    if ( settings.drawLabels && !settings.dataDefinedProperties().hasActiveProperties()
+         && !format.dataDefinedProperties().hasActiveProperties() && !format.allowHtmlFormatting()
+         && settings.placement != Qgis::LabelPlacement::Curved && settings.placement != Qgis::LabelPlacement::PerimeterCurved )
+    {
+      labelCache = std::make_unique<QgsLabelRenderCache>();
+      labelCache->settings = &settings;
+      labelCache->context = &context;
+    }
+  }
+  QScopedValueRollback<QgsLabelRenderCache *> scopedCache( QgsLabelRenderCache::current, labelCache.get() );
+
+  std::unique_ptr<EditShapeBatch> batch;
+  QgsSimpleMarkerSymbolLayer *simpleMarker = nullptr;
+  std::unique_ptr<QgsSymbolRenderContext> markerContext;
+  if ( mDrawVertexMarkers && isMainRenderer
+       && QgsEditLineBands::isolatedRenderer == this && mRenderers.size() == 1
+       && !mLabelProvider && !mDiagramProvider && !mSelectionSymbol && mClippingRegions.isEmpty()
+       && mVertexMarkerStyle != Qgis::VertexMarkerType::SemiTransparentCircle )
+  {
+    if ( QgsSymbol *symbol = simpleEditSymbol( renderer, context ) )
+    {
+      if ( mGeometryType == Qgis::GeometryType::Point && typeid( *symbol ) == typeid( QgsMarkerSymbol )
+           && typeid( *symbol->symbolLayer( 0 ) ) == typeid( QgsSimpleMarkerSymbolLayer ) )
+      {
+        simpleMarker = static_cast<QgsSimpleMarkerSymbolLayer *>( symbol->symbolLayer( 0 ) );
+        markerContext = std::make_unique<QgsSymbolRenderContext>( context, Qgis::RenderUnit::Unknown, symbol->opacity(), false, symbol->renderHints() );
+        markerContext->setGeometryPartCount( 1 );
+        markerContext->setGeometryPartNum( 1 );
+      }
+      else if ( QThreadPool::globalInstance()->maxThreadCount() > QThreadPool::globalInstance()->activeThreadCount()
+                && EditShapeBatch::supported( symbol, mGeometryType, context, mVertexMarkerSize ) )
+      {
+        batch = std::make_unique<EditShapeBatch>( context, renderer, mFields, mVertexMarkerStyle, mVertexMarkerSize, !mNoSetLayerExpressionContext, mGeometryType );
+      }
+    }
+  }
+
   QgsFeature fet;
   while ( fit.nextFeature( fet ) )
   {
@@ -552,11 +943,32 @@ void QgsVectorLayerRenderer::drawRenderer( QgsFeatureRenderer *renderer, QgsFeat
       if ( mApplyClipGeometries )
         context.setFeatureClipGeometry( mClipFeatureGeom );
 
-      if ( ! mNoSetLayerExpressionContext )
-        context.expressionContext().setFeature( fet );
-
       const bool featureIsSelected = isMainRenderer && context.showSelection() && mSelectedFeatureIds.contains( fet.id() );
       bool drawMarker = isMainRenderer && ( mDrawVertexMarkers && context.drawEditingInformation() && ( !mVertexMarkerOnlyForSelection || featureIsSelected ) );
+
+      if ( batch )
+      {
+        if ( batch->append( fet, featureIsSelected, drawMarker ) )
+          continue;
+        // Continue in the normal path for wide or complex geometries.
+        batch->flush();
+        batch.reset();
+      }
+      // An unselected 2D point with a constant native marker needs no
+      // geometry collection, masks or per-feature symbol context. Keep
+      // QGIS's own marker cache, placement and antialiasing.
+      if ( simpleMarker && !drawMarker && !featureIsSelected && fet.geometry().wkbType() == Qgis::WkbType::Point )
+      {
+        const auto *point = static_cast<const QgsPoint *>( fet.geometry().constGet() );
+        QPointF pt = point->toQPointF();
+        context.mapToPixel().transformInPlace( pt.rx(), pt.ry() );
+        simpleMarker->renderPoint( pt, *markerContext );
+        if ( !mBlockRenderUpdates || mElapsedTimer.elapsed() > MAX_TIME_TO_USE_CACHED_PREVIEW_IMAGE )
+          mReadyToCompose = true;
+        continue;
+      }
+      if ( !mNoSetLayerExpressionContext )
+        context.expressionContext().setFeature( fet );
 
       // render feature
       bool rendered = false;
@@ -635,6 +1047,8 @@ void QgsVectorLayerRenderer::drawRenderer( QgsFeatureRenderer *renderer, QgsFeat
     }
   }
 
+  if ( batch )
+    batch->flush();
   delete context.expressionContext().popScope();
 
   std::unique_ptr< QgsScopedRuntimeProfile > cleanupProfile;

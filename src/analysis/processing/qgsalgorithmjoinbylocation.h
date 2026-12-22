@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
                          qgsalgorithmjoinbylocation.h
                          ---------------------
@@ -77,7 +78,7 @@ class QgsJoinByLocationAlgorithm : public QgsProcessingAlgorithm
       JoinToFirst = 1,
       JoinToLargestOverlap = 2
     };
-    long mJoinedCount = 0;
+    long long mJoinedCount = 0;
     std::unique_ptr<QgsProcessingFeatureSource> mBaseSource;
     std::unique_ptr<QgsProcessingFeatureSource> mJoinSource;
     QgsAttributeList mJoinedFieldIndices;

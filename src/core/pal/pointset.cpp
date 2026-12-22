@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /*
  *   libpal - Automated Placement of Labels Library
  *
@@ -273,6 +274,12 @@ bool PointSet::containsPoint( double x, double y ) const
   GEOSContextHandle_t geosctxt = QgsGeosContext::get();
   try
   {
+#if GEOS_VERSION_MAJOR>3 || ( GEOS_VERSION_MAJOR == 3 && GEOS_VERSION_MINOR>=12 )
+    // For a single test point polygon containment is strict interior
+    // containment. Avoid allocating nine GEOS points per overlap.
+    if ( type == GEOS_POLYGON )
+      return GEOSPreparedContainsXY_r( geosctxt, preparedGeom(), x, y ) == 1;
+#endif
     geos::unique_ptr point( GEOSGeom_createPointFromXY_r( geosctxt, x, y ) );
     const bool result = ( GEOSPreparedContainsProperly_r( geosctxt, preparedGeom(), point.get() ) == 1 );
 

@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
  qgsexpression_p.h
 
@@ -35,6 +36,9 @@
 class QgsExpressionPrivate
 {
   public:
+    // Returns null for indices which must be resolved against the live registry.
+    static QgsExpressionFunction *builtinFunction( int index );
+
     QgsExpressionPrivate()
       : ref( 1 )
     {}

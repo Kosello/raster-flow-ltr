@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsmaprendererjob.cpp
   --------------------------------------
@@ -53,6 +54,19 @@
 #include "qgsrasterlabeling.h"
 #include "qgsgeos.h"
 #include "qgspainting.h"
+#include "qgsmaprendererparalleljob.h"
+#include "qgssinglesymbolrenderer.h"
+#include "qgssymbol.h"
+#include "qgseditimagerevision_p.h"
+#include <optional>
+#include "qgslinesymbollayer.h"
+#include "qgsmarkersymbollayer.h"
+#include "qgsfillsymbollayer.h"
+#include "qgspainteffect.h"
+#include "qgssettingsregistrycore.h"
+#include "qgsvectordataprovider.h"
+#include "qgsvectorlayerjoininfo.h"
+#include <QThread>
 
 const QgsSettingsEntryBool *QgsMapRendererJob::settingsLogCanvasRefreshEvent = new QgsSettingsEntryBool( QStringLiteral( "logCanvasRefreshEvent" ), QgsSettingsTree::sTreeMap, false );
 const QgsSettingsEntryString *QgsMapRendererJob::settingsMaskBackend = new QgsSettingsEntryString( QStringLiteral( "mask-backend" ), QgsSettingsTree::sTreeMap, QString(), QStringLiteral( "Backend engine to use for selective masking" ) );
@@ -535,6 +549,107 @@ QgsMapRendererJob::PictureAndPainter QgsMapRendererJob::allocatePictureAndPainte
   return { std::move( picture ), painter };
 }
 
+namespace
+{
+  // Only certify an existing layer image. Keep neither an extra image nor any
+  // feature data. The certificate belongs to this canvas cache, not the layer.
+  class EditImageGuard final : public QObject
+  {
+    public:
+      EditImageGuard( QgsMapRendererCache *cache, QgsVectorLayer *vl )
+        : QObject( cache ), layer( vl )
+      {
+        const auto invalidate = [this] { pending.clear(); imageKey = 0; };
+        connect( vl, &QgsMapLayer::repaintRequested, this, invalidate );
+        connect( vl, &QgsMapLayer::dataChanged, this, invalidate );
+        connect( vl, &QgsMapLayer::dataSourceChanged, this, invalidate );
+        connect( vl, &QgsMapLayer::crsChanged, this, invalidate );
+        connect( vl, &QgsVectorLayer::subsetStringChanged, this, invalidate );
+        connect( vl, &QgsVectorLayer::updatedFields, this, invalidate );
+        connect( vl, &QgsMapLayer::styleChanged, this, invalidate );
+        connect( vl, &QgsMapLayer::rendererChanged, this, invalidate );
+        connect( vl, &QgsVectorLayer::editingStarted, this, invalidate );
+        connect( vl, &QgsVectorLayer::editingStopped, this, invalidate );
+        connect( vl, &QgsVectorLayer::layerModified, this, invalidate );
+        connect( vl, &QgsVectorLayer::geometryChanged, this, invalidate );
+        connect( vl, &QgsVectorLayer::featureAdded, this, invalidate );
+        connect( vl, &QgsVectorLayer::featureDeleted, this, invalidate );
+        connect( vl, &QgsVectorLayer::attributeValueChanged, this, invalidate );
+        connect( vl, &QgsVectorLayer::beforeCommitChanges, this, invalidate );
+        connect( vl, &QgsVectorLayer::beforeRollBack, this, invalidate );
+        connect( vl->undoStack(), &QUndoStack::indexChanged, this, invalidate );
+        connect( vl, &QObject::destroyed, this, &QObject::deleteLater );
+      }
+
+      static EditImageGuard *find( QgsMapRendererCache *cache, QgsMapLayer *layer )
+      {
+        for ( QObject *child : cache->children() )
+        {
+          auto *guard = dynamic_cast<EditImageGuard *>( child );
+          if ( guard && guard->layer == layer )
+            return guard;
+        }
+        return nullptr;
+      }
+
+      QPointer<QgsVectorLayer> layer;
+      QPointer<QgsMapRendererJob> pending;
+      qint64 imageKey = 0;
+      QVariantList signature;
+  };
+
+  bool canReuseEditImage( QgsVectorLayer *vl, const QgsMapSettings &s, QVariantList &signature )
+  {
+    // Restrict reuse to untouched, ordinary local layers with a deterministic
+    // symbol. Selected vertices, expressions and labels can change independently.
+    if ( !vl->editBuffer() || !vl->undoStack()->isClean() || vl->isEditCommandActive()
+         || vl->selectedFeatureCount() || vl->labelsEnabled() || vl->diagramRenderer()
+         || !vl->featureRendererGenerators().isEmpty() || vl->dataProvider()->transaction()
+         || vl->autoRefreshMode() != Qgis::AutoRefreshMode::Disabled
+         || !vl->vectorJoins().isEmpty() || !vl->dependencies().isEmpty() || !vl->subsetString().isEmpty()
+         || ( vl->providerType() != QLatin1String( "memory" ) && vl->storageType() != QLatin1String( "GPKG" ) )
+         || vl->crs() != s.destinationCrs() || s.isTemporal() || !s.zRange().isInfinite()
+         || !s.clippingRegions().isEmpty() || !s.renderedFeatureHandlers().isEmpty()
+         || !s.layerStyleOverrides().isEmpty() || s.elevationShadingRenderer().isActive()
+         || !QgsSettingsRegistryCore::settingsDigitizingMarkerOnlyForSelected->value() )
+      return false;
+
+    auto *renderer = dynamic_cast<QgsSingleSymbolRenderer *>( vl->renderer() );
+    if ( !renderer || typeid( *renderer ) != typeid( QgsSingleSymbolRenderer )
+         || renderer->dataDefinedProperties().hasActiveProperties() || renderer->orderByEnabled()
+         || ( renderer->paintEffect() && renderer->paintEffect()->enabled() ) )
+      return false;
+    const QgsSymbol *symbol = renderer->symbol();
+    if ( !symbol || symbol->symbolLayerCount() != 1 || symbol->hasDataDefinedProperties()
+         || symbol->animationSettings().isAnimated() || ( symbol->bufferSettings() && symbol->bufferSettings()->enabled() ) )
+      return false;
+    const QgsSymbolLayer *sl = symbol->symbolLayer( 0 );
+    if ( !sl || !sl->enabled() || ( sl->paintEffect() && sl->paintEffect()->enabled() )
+         || ( typeid( *sl ) != typeid( QgsSimpleLineSymbolLayer ) && typeid( *sl ) != typeid( QgsSimpleFillSymbolLayer )
+              && typeid( *sl ) != typeid( QgsSimpleMarkerSymbolLayer ) ) )
+      return false;
+
+    signature = { static_cast<int>( s.flags() ), s.deviceOutputSize(), s.devicePixelRatio(), s.outputDpi(), s.dpiTarget(),
+                  static_cast<int>( s.outputImageFormat() ), s.extentBuffer(), s.scale(), s.segmentationTolerance(),
+                  static_cast<int>( s.segmentationToleranceType() ), renderer->referenceScale(), symbol->opacity(),
+                  symbol->clipFeaturesToExtent(), symbol->extentBuffer(), static_cast<int>( symbol->extentBufferSizeUnit() ),
+                  static_cast<int>( vl->featureBlendMode() ), sl->layerType(), sl->properties(),
+                  QVariant::fromValue( QgsEditImageRevision::current() ), s.customRenderingFlags() };
+    for ( const QgsVectorSimplifyMethod &method : { s.simplifyMethod(), vl->simplifyMethod() } )
+      signature << static_cast<int>( method.simplifyHints() ) << static_cast<int>( method.simplifyAlgorithm() )
+                << method.threshold() << method.maximumScale() << method.forceLocalOptimization() << method.tolerance();
+    return true;
+  }
+}
+
+// Map-to-pixel and extent alone cannot distinguish the same logical
+// viewport moved between monitors with different pixel densities.
+static bool matchesRenderTarget( const QImage &image, const QgsMapSettings &settings )
+{
+  return !image.isNull() && image.size() == settings.deviceOutputSize()
+         && image.devicePixelRatio() == settings.devicePixelRatio();
+}
+
 std::vector<LayerRenderJob> QgsMapRendererJob::prepareJobs( QPainter *painter, QgsLabelingEngine *labelingEngine2, bool deferredPainterSet )
 {
   std::vector< LayerRenderJob > layerJobs;
@@ -548,9 +663,16 @@ std::vector<LayerRenderJob> QgsMapRendererJob::prepareJobs( QPainter *painter, Q
     bool cacheValid = mCache->updateParameters( mSettings.visibleExtent(), mSettings.mapToPixel() );
     Q_UNUSED( cacheValid )
     QgsDebugMsgLevel( QStringLiteral( "CACHE VALID: %1" ).arg( cacheValid ), 4 );
+    // Invalidate before preparing layers so label features are registered again.
+    if ( mCache->hasCacheImage( LABEL_CACHE_ID ) && !matchesRenderTarget( mCache->cacheImage( LABEL_CACHE_ID ), mSettings ) )
+    {
+      mCache->clearCacheImage( LABEL_CACHE_ID );
+      mCache->clearCacheImage( LABEL_PREVIEW_CACHE_ID );
+    }
   }
 
   bool requiresLabelRedraw = !( mCache && mCache->hasCacheImage( LABEL_CACHE_ID ) );
+  std::optional<bool> noMasks;
 
   while ( li.hasPrevious() )
   {
@@ -613,7 +735,47 @@ std::vector<LayerRenderJob> QgsMapRendererJob::prepareJobs( QPainter *painter, Q
     if ( mCache )
     {
       const bool requiresLabeling = ( labelingEngine2 && QgsPalLabeling::staticWillUseLayer( ml ) ) && requiresLabelRedraw;
-      if ( ( vl && vl->isEditable() ) || requiresLabeling )
+      bool forceEditRedraw = vl && vl->isEditable();
+      if ( forceEditRedraw && !requiresLabeling && !mFeatureFilterProvider
+           && mCache->thread() == QThread::currentThread() && vl->thread() == QThread::currentThread()
+           && qobject_cast<QgsMapRendererParallelJob *>( this )
+           && mSettings.rasterizedRenderingPolicy() == Qgis::RasterizedRenderingPolicy::Default )
+      {
+        QVariantList signature;
+        if ( canReuseEditImage( vl, mSettings, signature ) )
+        {
+          if ( !noMasks.has_value() )
+          {
+            noMasks = true;
+            const auto layers = mSettings.layers();
+            for ( QgsMapLayer *other : layers )
+            {
+              const auto *v = qobject_cast<QgsVectorLayer *>( other );
+              if ( v && ( !QgsVectorLayerUtils::labelMasks( v ).isEmpty() || !QgsVectorLayerUtils::symbolLayerMasks( v ).isEmpty() ) )
+              {
+                noMasks = false;
+                break;
+              }
+            }
+          }
+          if ( *noMasks )
+          {
+            EditImageGuard *guard = EditImageGuard::find( mCache, vl );
+            if ( !guard )
+              guard = new EditImageGuard( mCache, vl );
+            if ( guard->imageKey && guard->signature == signature && mCache->hasCacheImage( vl->id() )
+                 && mCache->cacheImage( vl->id() ).cacheKey() == guard->imageKey )
+              forceEditRedraw = false;
+            else
+            {
+              guard->imageKey = 0;
+              guard->signature = signature;
+              guard->pending = this;
+            }
+          }
+        }
+      }
+      if ( forceEditRedraw || requiresLabeling )
       {
         mCache->clearCacheImage( ml->id() );
       }
@@ -671,17 +833,17 @@ std::vector<LayerRenderJob> QgsMapRendererJob::prepareJobs( QPainter *painter, Q
     // if we can use the cache, let's do it and avoid rendering!
     const bool canUseCache = mSettings.rasterizedRenderingPolicy() == Qgis::RasterizedRenderingPolicy::Default
                              && mCache;
-    if ( canUseCache && mCache->hasCacheImage( ml->id() ) )
+    const QImage layerCacheImage = canUseCache && mCache->hasCacheImage( ml->id() ) ? mCache->cacheImage( ml->id() ) : QImage();
+    if ( matchesRenderTarget( layerCacheImage, mSettings ) )
     {
       job.cached = true;
       job.imageInitialized = true;
-      job.img = new QImage( mCache->cacheImage( ml->id() ) );
+      job.img = new QImage( layerCacheImage );
       if ( shadingRenderer.isActive() &&
            ml->elevationProperties() &&
            ml->elevationProperties()->hasElevation() &&
            mCache->hasCacheImage( ELEVATION_MAP_CACHE_PREFIX + ml->id() ) )
         job.elevationMap = new QgsElevationMap( mCache->cacheImage( ELEVATION_MAP_CACHE_PREFIX + ml->id() ) );
-      job.img->setDevicePixelRatio( static_cast<qreal>( mSettings.devicePixelRatio() ) );
       job.renderer = nullptr;
       job.context()->setPainter( nullptr );
       mLayersRedrawnFromCache.append( ml->id() );
@@ -731,7 +893,7 @@ std::vector<LayerRenderJob> QgsMapRendererJob::prepareJobs( QPainter *painter, Q
       if ( canUseCache && ( job.renderer->flags() & Qgis::MapLayerRendererFlag::RenderPartialOutputOverPreviousCachedImage ) && mCache->hasAnyCacheImage( job.layerId + QStringLiteral( "_preview" ) ) )
       {
         const QImage cachedImage = mCache->transformedCacheImage( job.layerId + QStringLiteral( "_preview" ), mSettings.mapToPixel() );
-        if ( !cachedImage.isNull() )
+        if ( matchesRenderTarget( cachedImage, mSettings ) )
         {
           job.previewRenderImage = new QImage( cachedImage );
           job.previewRenderImageInitialized = true;
@@ -1151,13 +1313,12 @@ LabelRenderJob QgsMapRendererJob::prepareLabelingJob( QPainter *painter, QgsLabe
     return job;
 
   // if we can use the cache, let's do it and avoid rendering!
-  bool hasCache = canUseLabelCache && mCache && mCache->hasCacheImage( LABEL_CACHE_ID );
-  if ( hasCache )
+  const QImage cachedLabels = canUseLabelCache && mCache && mCache->hasCacheImage( LABEL_CACHE_ID ) ? mCache->cacheImage( LABEL_CACHE_ID ) : QImage();
+  if ( matchesRenderTarget( cachedLabels, mSettings ) )
   {
     job.cached = true;
     job.complete = true;
-    job.img = new QImage( mCache->cacheImage( LABEL_CACHE_ID ) );
-    Q_ASSERT( job.img->devicePixelRatio() == mSettings.devicePixelRatio() );
+    job.img = new QImage( cachedLabels );
     job.context.setPainter( nullptr );
   }
   else
@@ -1186,6 +1347,18 @@ void QgsMapRendererJob::cleanupJobs( std::vector<LayerRenderJob> &jobs )
         QgsDebugMsgLevel( QStringLiteral( "caching image for %1" ).arg( job.layerId ), 2 );
         mCache->setCacheImageWithParameters( job.layerId, *job.img, mSettings.visibleExtent(), mSettings.mapToPixel(), QList< QgsMapLayer * >() << job.layer );
         mCache->setCacheImageWithParameters( job.layerId + QStringLiteral( "_preview" ), *job.img, mSettings.visibleExtent(), mSettings.mapToPixel(), QList< QgsMapLayer * >() << job.layer );
+        // A superseded or interrupted render must never certify a replacement
+        // image, even if it finishes after a newer view with the same extent.
+        if ( mCache->thread() == QThread::currentThread() && !job.context()->renderingStopped()
+             && job.errors.isEmpty() && job.renderer && job.renderer->errors().isEmpty() )
+        {
+          EditImageGuard *guard = EditImageGuard::find( mCache, job.layer );
+          if ( guard && guard->pending == this )
+          {
+            guard->pending.clear();
+            guard->imageKey = job.img->cacheKey();
+          }
+        }
       }
 
       delete job.img;

@@ -1,0 +1,13 @@
+[general]
+name=LTR performance pilot
+description=Optional native spatial and attribute joins and a reversible Qt thread limit for QGIS 3.44.17 on Windows x64.
+version=0.1.0
+qgisMinimumVersion=3.44.17
+qgisMaximumVersion=3.44.17
+author=Raster Flow LTR contributors
+email=
+about=Local Windows test build. Adds the LTR optimised joins toolbox group. Existing native algorithms remain available. No settings are changed on activation.
+category=Vector
+experimental=True
+deprecated=False
+hasProcessingProvider=yes

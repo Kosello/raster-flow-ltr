@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
                                qgsexpressionfunction.cpp
                              -------------------
@@ -19,6 +20,7 @@
 #include "qgscoordinateformatter.h"
 #include "qgscoordinateutils.h"
 #include "qgsexpressionfunction.h"
+#include "qgsexpression_p.h"
 #include "qgsexpressionutils.h"
 #include "qgsexpressionnodeimpl.h"
 #include "qgsexiftools.h"
@@ -77,6 +79,19 @@ typedef QList<QgsExpressionFunction *> ExpressionFunctionList;
 Q_GLOBAL_STATIC( ExpressionFunctionList, sOwnedFunctions )
 Q_GLOBAL_STATIC( QStringList, sBuiltinFunctions )
 Q_GLOBAL_STATIC( ExpressionFunctionList, sFunctions )
+
+// Publish a read-only copy of the initial registry. QList detaches on the
+// first plugin registration, so readers never touch a list being modified.
+Q_GLOBAL_STATIC( ExpressionFunctionList, sBuiltinFunctionTable )
+static QAtomicInt sStableFunctionCount( 0 );
+
+QgsExpressionFunction *QgsExpressionPrivate::builtinFunction( int index )
+{
+  if ( index < 0 || index >= sStableFunctionCount.loadAcquire() )
+    return nullptr;
+
+  return sBuiltinFunctionTable()->at( index );
+}
 
 Q_DECLARE_METATYPE( QgsSpatialIndex )
 Q_DECLARE_METATYPE( QgsExpressionContext )
@@ -9680,6 +9695,9 @@ const QList<QgsExpressionFunction *> &QgsExpression::Functions()
       *sBuiltinFunctions() << func->name();
       sBuiltinFunctions()->append( func->aliases() );
     }
+
+    *sBuiltinFunctionTable() = functions;
+    sStableFunctionCount.storeRelease( functions.size() );
   }
   return functions;
 }
@@ -9702,6 +9720,7 @@ bool QgsExpression::registerFunction( QgsExpressionFunction *function, bool tran
 
 bool QgsExpression::unregisterFunction( const QString &name )
 {
+  QMutexLocker locker( &sFunctionsMutex );
   // You can never override the built in functions.
   if ( QgsExpression::BuiltinFunctions().contains( name ) )
   {
@@ -9710,7 +9729,10 @@ bool QgsExpression::unregisterFunction( const QString &name )
   int fnIdx = functionIndex( name );
   if ( fnIdx != -1 )
   {
-    QMutexLocker locker( &sFunctionsMutex );
+    // functionIndex() also accepts mixed case aliases. If a built-in was
+    // resolved that way, all indices from here on must use the live list.
+    if ( fnIdx < sStableFunctionCount.loadRelaxed() )
+      sStableFunctionCount.storeRelease( fnIdx );
     sFunctions()->removeAt( fnIdx );
     sFunctionIndexMap.clear();
     return true;
@@ -9720,6 +9742,7 @@ bool QgsExpression::unregisterFunction( const QString &name )
 
 void QgsExpression::cleanRegisteredFunctions()
 {
+  sStableFunctionCount.storeRelease( 0 );
   qDeleteAll( *sOwnedFunctions() );
   sOwnedFunctions()->clear();
 }

@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
                                qgsexpressionnodeimpl.cpp
                              -------------------
@@ -16,6 +17,7 @@
 #include "qgsexpressionnodeimpl.h"
 #include "qgsexpressionutils.h"
 #include "qgsexpression.h"
+#include "qgsexpression_p.h"
 
 #include "qgsstringutils.h"
 #include "qgsvariantutils.h"
@@ -1390,8 +1392,21 @@ bool QgsExpressionNodeInOperator::isStatic( QgsExpression *parent, const QgsExpr
 
 QVariant QgsExpressionNodeFunction::evalNode( QgsExpression *parent, const QgsExpressionContext *context )
 {
-  QString name = QgsExpression::QgsExpression::Functions()[mFnIndex]->name();
-  QgsExpressionFunction *fd = context && context->hasFunction( name ) ? context->function( name ) : QgsExpression::QgsExpression::Functions()[mFnIndex];
+  QgsExpressionFunction *fd = QgsExpressionPrivate::builtinFunction( mFnIndex );
+  if ( !fd )
+  {
+    QMutexLocker locker( &QgsExpression::sFunctionsMutex );
+    fd = QgsExpression::Functions().value( mFnIndex );
+    if ( !fd )
+    {
+      parent->setEvalErrorString( QObject::tr( "Expression function is no longer registered" ) );
+      return QVariant();
+    }
+  }
+
+  const QString name = fd->name();
+  if ( context && context->hasFunction( name ) )
+    fd = context->function( name );
 
   QVariant res = fd->run( mArgs.get(), context, parent, this );
   ENSURE_NO_EVAL_ERROR

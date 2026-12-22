@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
                          qgsalgorithmjoinbyattribute.cpp
                          ---------------------
@@ -178,6 +179,9 @@ QVariantMap QgsJoinByAttributeAlgorithm::processAlgorithm( const QVariantMap &pa
 
   // cache attributes of input2
   QMultiHash<QVariant, QgsAttributes> input2AttributeCache;
+  // Counts and unmatched output need only the existence of each key.
+  if ( !sink )
+    fields2Fetch = QgsAttributeList() << joinField2Index;
   QgsFeatureIterator features = input2->getFeatures( QgsFeatureRequest().setFlags( Qgis::FeatureRequestFlag::NoGeometry ).setSubsetOfAttributes( fields2Fetch ), Qgis::ProcessingFeatureSourceFlag::SkipGeometryValidityChecks );
   double step = input2->featureCount() > 0 ? 50.0 / input2->featureCount() : 1;
   int i = 0;
@@ -192,17 +196,20 @@ QVariantMap QgsJoinByAttributeAlgorithm::processAlgorithm( const QVariantMap &pa
 
     feedback->setProgress( i * step );
 
-    if ( joinMethod == 1 && input2AttributeCache.contains( feat.attribute( joinField2Index ) ) )
+    const QVariant key = feat.attribute( joinField2Index );
+    if ( ( joinMethod == 1 || !sink ) && input2AttributeCache.contains( key ) )
       continue;
 
     // only keep selected attributes
     QgsAttributes attributes;
-    for ( int field2Index : fields2Indices )
+    if ( sink )
     {
-      attributes << feat.attribute( field2Index );
+      attributes.reserve( fields2Indices.size() );
+      for ( int field2Index : fields2Indices )
+        attributes << feat.attribute( field2Index );
     }
 
-    input2AttributeCache.insert( feat.attribute( joinField2Index ), attributes );
+    input2AttributeCache.insert( key, attributes );
   }
 
   // Create output vector layer with additional attribute
@@ -221,7 +228,7 @@ QVariantMap QgsJoinByAttributeAlgorithm::processAlgorithm( const QVariantMap &pa
 
     feedback->setProgress( 50 + i * step );
 
-    if ( input2AttributeCache.count( feat.attribute( joinField1Index ) ) > 0 )
+    if ( input2AttributeCache.contains( feat.attribute( joinField1Index ) ) )
     {
       joinedCount++;
       if ( sink )

@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsmaprenderercache.cpp
   --------------------------------------
@@ -14,6 +15,7 @@
  ***************************************************************************/
 
 #include "qgsmaprenderercache.h"
+#include "qgspreviewsource_p.h"
 #include "moc_qgsmaprenderercache.cpp"
 
 #include "qgsmaplayer.h"
@@ -225,47 +227,61 @@ static QPointF _transform( const QgsMapToPixel &mtp, const QgsPointXY &point, do
 
 QImage QgsMapRendererCache::transformedCacheImage( const QString &cacheKey, const QgsMapToPixel &mtp ) const
 {
-  QMutexLocker lock( &mMutex );
-  const CacheParameters params = mCachedImages.value( cacheKey );
+  return QgsPreviewSource::capture( *this, cacheKey, mtp ).render();
+}
 
-  if ( params.cachedExtent == mExtent &&
-       mtp.transform() == mMtp.transform() )
-  {
-    return params.cachedImage;
-  }
-  else
-  {
-    // no not use cache when the canvas rotation just changed
-    // https://github.com/qgis/QGIS/issues/41360
-    if ( !qgsDoubleNear( mtp.mapRotation(), params.cachedMtp.mapRotation() ) )
-      return QImage();
+QgsPreviewSource QgsPreviewSource::capture( const QgsMapRendererCache &cache, const QString &key, const QgsMapToPixel &mtp, bool label )
+{
+  QMutexLocker lock( &cache.mMutex );
+  const auto it = cache.mCachedImages.constFind( key );
+  if ( it == cache.mCachedImages.constEnd() || it->cachedImage.isNull() )
+    return {};
 
-    QgsRectangle intersection = mExtent.intersect( params.cachedExtent );
-    if ( intersection.isNull() )
-      return QImage();
+  const auto &params = it.value();
+  // Match composeImage() label scale limits, under the same lock as the pixels.
+  if ( label && ( cache.mMtp.mapUnitsPerPixel() < params.cachedMtp.mapUnitsPerPixel() * 0.3
+                  || cache.mMtp.mapUnitsPerPixel() > params.cachedMtp.mapUnitsPerPixel() * 3 ) )
+    return {};
+  if ( params.cachedExtent == cache.mExtent && mtp.transform() == cache.mMtp.transform() )
+    return { params.cachedImage, {}, {}, true };
 
-    // Calculate target rect
-    const QPointF ulT = _transform( mtp, QgsPointXY( intersection.xMinimum(), intersection.yMaximum() ), 1.0 );
-    const QPointF lrT = _transform( mtp, QgsPointXY( intersection.xMaximum(), intersection.yMinimum() ), 1.0 );
-    const QRectF targetRect( ulT.x(), ulT.y(), lrT.x() - ulT.x(), lrT.y() - ulT.y() );
+  // Do not use cache when the canvas rotation just changed
+  // https://github.com/qgis/QGIS/issues/41360
+  if ( !qgsDoubleNear( mtp.mapRotation(), params.cachedMtp.mapRotation() ) )
+    return {};
 
-    // Calculate source rect
-    const QPointF ulS = _transform( params.cachedMtp, QgsPointXY( intersection.xMinimum(), intersection.yMaximum() ),  params.cachedImage.devicePixelRatio() );
-    const QPointF lrS = _transform( params.cachedMtp, QgsPointXY( intersection.xMaximum(), intersection.yMinimum() ),  params.cachedImage.devicePixelRatio() );
-    const QRectF sourceRect( ulS.x(), ulS.y(), lrS.x() - ulS.x(), lrS.y() - ulS.y() );
+  QgsRectangle intersection = cache.mExtent.intersect( params.cachedExtent );
+  if ( intersection.isNull() )
+    return {};
 
-    // Draw image
-    QImage ret( params.cachedImage.size(), params.cachedImage.format() );
-    ret.setDevicePixelRatio( params.cachedImage.devicePixelRatio() );
-    ret.setDotsPerMeterX( params.cachedImage.dotsPerMeterX() );
-    ret.setDotsPerMeterY( params.cachedImage.dotsPerMeterY() );
-    ret.fill( Qt::transparent );
-    QPainter painter;
-    painter.begin( &ret );
-    painter.drawImage( targetRect, params.cachedImage, sourceRect );
-    painter.end();
-    return ret;
-  }
+  // Calculate target rect
+  const QPointF ulT = _transform( mtp, QgsPointXY( intersection.xMinimum(), intersection.yMaximum() ), 1.0 );
+  const QPointF lrT = _transform( mtp, QgsPointXY( intersection.xMaximum(), intersection.yMinimum() ), 1.0 );
+  const QRectF targetRect( ulT.x(), ulT.y(), lrT.x() - ulT.x(), lrT.y() - ulT.y() );
+
+  // Calculate source rect
+  const QPointF ulS = _transform( params.cachedMtp, QgsPointXY( intersection.xMinimum(), intersection.yMaximum() ),  params.cachedImage.devicePixelRatio() );
+  const QPointF lrS = _transform( params.cachedMtp, QgsPointXY( intersection.xMaximum(), intersection.yMinimum() ),  params.cachedImage.devicePixelRatio() );
+  const QRectF sourceRect( ulS.x(), ulS.y(), lrS.x() - ulS.x(), lrS.y() - ulS.y() );
+
+  return { params.cachedImage, targetRect, sourceRect, false };
+}
+
+QImage QgsPreviewSource::render() const
+{
+  if ( direct )
+    return image;
+
+  QImage ret( image.size(), image.format() );
+  ret.setDevicePixelRatio( image.devicePixelRatio() );
+  ret.setDotsPerMeterX( image.dotsPerMeterX() );
+  ret.setDotsPerMeterY( image.dotsPerMeterY() );
+  ret.fill( Qt::transparent );
+  QPainter painter;
+  painter.begin( &ret );
+  painter.drawImage( target, image, source );
+  painter.end();
+  return ret;
 }
 
 QList< QgsMapLayer * > QgsMapRendererCache::dependentLayers( const QString &cacheKey ) const

@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsvectorlayercache.cpp
   Cache features of a vector layer
@@ -16,6 +17,7 @@
  ***************************************************************************/
 
 #include "qgsvectorlayercache.h"
+#include <algorithm>
 #include "moc_qgsvectorlayercache.cpp"
 #include "qgscacheindex.h"
 #include "qgscachedfeatureiterator.h"
@@ -451,7 +453,10 @@ bool QgsVectorLayerCache::canUseCacheForRequest( const QgsFeatureRequest &featur
     }
     case Qgis::FeatureRequestFilterType::Fids:
     {
-      if ( cachedFeatureIds().contains( featureRequest.filterFids() ) )
+      // Probe just the requested IDs. A small table selection should not
+      // need a second hash set containing every feature in the cache.
+      const QgsFeatureIds ids = featureRequest.filterFids();
+      if ( std::all_of( ids.constBegin(), ids.constEnd(), [this]( QgsFeatureId fid ) { return isFidCached( fid ); } ) )
       {
         it = QgsFeatureIterator( new QgsCachedFeatureIterator( this, featureRequest ) );
         return true;

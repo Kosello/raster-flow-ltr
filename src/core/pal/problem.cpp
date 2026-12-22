@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /*
  *   libpal - Automated Placement of Labels Library
  *
@@ -38,6 +39,7 @@
 #include "internalexception.h"
 #include "qgslabelingenginerule.h"
 #include <cfloat>
+#include <algorithm>
 #include <limits> //for std::numeric_limits<int>::max()
 
 #include "qgslabelingengine.h"
@@ -282,279 +284,129 @@ bool Problem::candidatesAreConflicting( const LabelPosition *lp1, const LabelPos
 
 inline Chain *Problem::chain( int seed )
 {
-  int lid;
+  // Preserve the order of the search, the cost additions and all tie
+  // breaks. Only materialize the winning chain for the caller.
+  std::vector<ElemTrans> moves;
+  std::vector<int> conflicts;
+  std::vector<std::pair<int, int>> best;
+  double bestDelta = std::numeric_limits<double>::max();
+  double delta = 0;
 
-  double delta;
-  double delta_min;
-  double delta_best = std::numeric_limits<double>::max();
-  double delta_tmp;
-
-  int next_seed;
-  int retainedLabel;
-  Chain *retainedChain = nullptr;
-
-  const int max_degree = pal->mEjChainDeg;
-
-  QLinkedList<ElemTrans *> currentChain;
-  QLinkedList<int> conflicts;
-
-  std::vector< int > tmpsol( mSol.activeLabelIds );
-
-  LabelPosition *lp = nullptr;
-
-  // delta is actually related to the cost?
-  delta = 0;
-  // seed is actually the feature number!
-  while ( seed != -1 )
+  while ( seed != -1 && !pal->isCanceled() )
   {
-    const int totalCandidatesForThisFeature = mCandidateCountForFeature[seed];
-    delta_min = std::numeric_limits<double>::max();
+    const int first = mFirstCandidateIndexForFeature[seed];
+    const int count = mCandidateCountForFeature[seed];
+    // An ejection can only target a feature outside the current chain.
+    // Its active label is therefore still the one in the original solution.
+    const int active = mSol.activeLabelIds[seed];
+    delta -= active == -1 ? mUnlabeledCostForFeature[seed] : mLabelPositions.at( active )->cost();
 
-    next_seed = -1;
-    retainedLabel = -2;
-
-    // sol[seed] is ejected
-    if ( tmpsol[seed] == -1 )
-      delta -= mUnlabeledCostForFeature[seed];
-    else
-      delta -= mLabelPositions.at( tmpsol[seed] )->cost();
-
-    for ( int i = -1; i < totalCandidatesForThisFeature ; i++ )
+    int nextSeed = -1;
+    int retainedLabel = -1;
+    double minDelta = std::numeric_limits<double>::max();
+    for ( int i = -1; i < count; ++i )
     {
-      try
+      if ( ( active == -1 && i == -1 ) || first + i == active )
+        continue;
+
+      conflicts.clear();
+      const int lid = i == -1 ? -1 : first + i;
+      double candidateDelta;
+      if ( i == -1 )
       {
-        // Skip active label !
-        if ( !( tmpsol[seed] == -1 && i == -1 ) && i + mFirstCandidateIndexForFeature[seed] != tmpsol[seed] )
+        candidateDelta = delta + mUnlabeledCostForFeature[seed];
+      }
+      else
+      {
+        const LabelPosition *lp = mLabelPositions[lid].get();
+        double trial = delta;
+        bool cycle = false;
+        const QgsRectangle searchBounds = lp->boundingBoxForCandidateConflicts( pal );
+        mActiveCandidatesIndex.intersects( searchBounds, [&]( const LabelPosition *other ) -> bool
         {
-          if ( i != -1 ) // new_label
+          if ( cycle )
+            return false;
+          if ( !candidatesAreConflicting( other, lp ) )
+            return true;
+          const int feature = other->getProblemFeatureId();
+          for ( const ElemTrans &move : moves )
           {
-            lid = mFirstCandidateIndexForFeature[seed] + i;
-            delta_tmp = delta;
-
-            lp = mLabelPositions[ lid ].get();
-
-            const QgsRectangle searchBounds = lp->boundingBoxForCandidateConflicts( pal );
-            // evaluate conflicts graph in solution after moving seed's label
-            mActiveCandidatesIndex.intersects( searchBounds, [lp, &delta_tmp, &conflicts, &currentChain, this]( const LabelPosition * lp2 ) -> bool
+            if ( move.feat == feature )
             {
-              if ( candidatesAreConflicting( lp2, lp ) )
-              {
-                const int feat = lp2->getProblemFeatureId();
-
-                // is there any cycles ?
-                QLinkedList< ElemTrans * >::iterator cur;
-                for ( cur = currentChain.begin(); cur != currentChain.end(); ++cur )
-                {
-                  if ( ( *cur )->feat == feat )
-                  {
-                    throw - 1;
-                  }
-                }
-
-                if ( !conflicts.contains( feat ) )
-                {
-                  conflicts.append( feat );
-                  delta_tmp += lp2->cost() + mUnlabeledCostForFeature[feat];
-                }
-              }
-              return true;
-            } );
-
-            // no conflict -> end of chain
-            if ( conflicts.isEmpty() )
-            {
-              if ( !retainedChain || delta + lp->cost() < delta_best )
-              {
-                if ( retainedChain )
-                {
-                  delete[] retainedChain->label;
-                  delete[] retainedChain->feat;
-                }
-                else
-                {
-                  retainedChain = new Chain();
-                }
-
-                delta_best = delta + lp->cost();
-
-                retainedChain->degree = currentChain.size() + 1;
-                retainedChain->feat  = new int[retainedChain->degree];
-                retainedChain->label = new int[retainedChain->degree];
-                QLinkedList<ElemTrans *>::iterator current = currentChain.begin();
-                ElemTrans *move = nullptr;
-                int j = 0;
-                while ( current != currentChain.end() )
-                {
-                  move = *current;
-                  retainedChain->feat[j]  = move->feat;
-                  retainedChain->label[j] = move->new_label;
-                  ++current;
-                  ++j;
-                }
-                retainedChain->feat[j] = seed;
-                retainedChain->label[j] = lid;
-                retainedChain->delta = delta + lp->cost();
-              }
-            }
-
-            // another feature can be ejected
-            else if ( conflicts.size() == 1 )
-            {
-              if ( delta_tmp < delta_min )
-              {
-                delta_min = delta_tmp;
-                retainedLabel = lid;
-                next_seed = conflicts.takeFirst();
-              }
-              else
-              {
-                conflicts.takeFirst();
-              }
-            }
-            else
-            {
-
-              // A lot of conflict : make them inactive and store chain
-              Chain *newChain = new Chain();
-              newChain->degree = currentChain.size() + 1 + conflicts.size();
-              newChain->feat  = new int[newChain->degree];
-              newChain->label = new int[newChain->degree];
-              QLinkedList<ElemTrans *>::iterator current = currentChain.begin();
-              ElemTrans *move = nullptr;
-              int j = 0;
-
-              while ( current != currentChain.end() )
-              {
-                move = *current;
-                newChain->feat[j]  = move->feat;
-                newChain->label[j] = move->new_label;
-                ++current;
-                ++j;
-              }
-
-              // add the current candidates into the chain
-              newChain->feat[j] = seed;
-              newChain->label[j] = lid;
-              newChain->delta = delta + mLabelPositions.at( newChain->label[j] )->cost();
-              j++;
-
-              // hide all conflictual candidates
-              while ( !conflicts.isEmpty() )
-              {
-                const int ftid = conflicts.takeFirst();
-                newChain->feat[j] = ftid;
-                newChain->label[j] = -1;
-                newChain->delta += mUnlabeledCostForFeature[ftid];
-                j++;
-              }
-
-              if ( newChain->delta < delta_best )
-              {
-                if ( retainedChain )
-                  delete_chain( retainedChain );
-
-                delta_best = newChain->delta;
-                retainedChain = newChain;
-              }
-              else
-              {
-                delete_chain( newChain );
-              }
-            }
-
-          }
-          else   // Current label == -1   end of chain ...
-          {
-            if ( !retainedChain || delta + mUnlabeledCostForFeature[seed] < delta_best )
-            {
-              if ( retainedChain )
-              {
-                delete[] retainedChain->label;
-                delete[] retainedChain->feat;
-              }
-              else
-                retainedChain = new Chain();
-
-              delta_best = delta + mUnlabeledCostForFeature[seed];
-
-              retainedChain->degree = currentChain.size() + 1;
-              retainedChain->feat  = new int[retainedChain->degree];
-              retainedChain->label = new int[retainedChain->degree];
-              QLinkedList<ElemTrans *>::iterator current = currentChain.begin();
-              ElemTrans *move = nullptr;
-              int j = 0;
-              while ( current != currentChain.end() )
-              {
-                move = *current;
-                retainedChain->feat[j]  = move->feat;
-                retainedChain->label[j] = move->new_label;
-                ++current;
-                ++j;
-              }
-              retainedChain->feat[j] = seed;
-              retainedChain->label[j] = -1;
-              retainedChain->delta = delta + mUnlabeledCostForFeature[seed];
+              // A cycle is a normal search outcome. Stop the spatial query
+              // without throwing and unwinding the entire search stack.
+              cycle = true;
+              return false;
             }
           }
+          if ( std::find( conflicts.begin(), conflicts.end(), feature ) == conflicts.end() )
+          {
+            conflicts.push_back( feature );
+            trial += other->cost() + mUnlabeledCostForFeature[feature];
+          }
+          return true;
+        } );
+        if ( cycle )
+          continue;
+
+        if ( conflicts.size() == 1 )
+        {
+          if ( trial < minDelta )
+          {
+            minDelta = trial;
+            retainedLabel = lid;
+            nextSeed = conflicts.front();
+          }
+          continue;
         }
+
+        candidateDelta = delta + lp->cost();
+        for ( int feature : conflicts )
+          candidateDelta += mUnlabeledCostForFeature[feature];
       }
-      catch ( int )
+
+      if ( ( best.empty() && conflicts.empty() ) || candidateDelta < bestDelta )
       {
-        conflicts.clear();
+        bestDelta = candidateDelta;
+        best.clear();
+        for ( const ElemTrans &move : moves )
+          best.emplace_back( move.feat, move.new_label );
+        best.emplace_back( seed, lid );
+        for ( int feature : conflicts )
+          best.emplace_back( feature, -1 );
       }
-    } // end for each labelposition
-
-    if ( next_seed == -1 )
-    {
-      seed = -1;
     }
-    else if ( currentChain.size() > max_degree )
-    {
-      // Max degree reached
-      seed = -1;
-    }
-    else
-    {
-      ElemTrans *et = new ElemTrans();
-      et->feat  = seed;
-      et->old_label = tmpsol[seed];
-      et->new_label = retainedLabel;
-      currentChain.append( et );
 
-      if ( et->old_label != -1 )
-      {
-        mLabelPositions.at( et->old_label )->removeFromIndex( mActiveCandidatesIndex, pal );
-      }
+    if ( nextSeed == -1 || static_cast<int>( moves.size() ) > pal->mEjChainDeg )
+      break;
 
-      if ( et->new_label != -1 )
-      {
-        mLabelPositions.at( et->new_label )->insertIntoIndex( mActiveCandidatesIndex, pal );
-      }
-
-
-      tmpsol[seed] = retainedLabel;
-      // cppcheck-suppress invalidFunctionArg
-      delta += mLabelPositions.at( retainedLabel )->cost();
-      seed = next_seed;
-    }
+    moves.push_back( { seed, active, retainedLabel } );
+    if ( active != -1 )
+      mLabelPositions.at( active )->removeFromIndex( mActiveCandidatesIndex, pal );
+    mLabelPositions.at( retainedLabel )->insertIntoIndex( mActiveCandidatesIndex, pal );
+    delta += mLabelPositions.at( retainedLabel )->cost();
+    seed = nextSeed;
   }
 
-  while ( !currentChain.isEmpty() )
+  // Restore the index in the same order, even after cancellation.
+  for ( const ElemTrans &move : moves )
   {
-    std::unique_ptr< ElemTrans > et( currentChain.takeFirst() );
-
-    if ( et->new_label != -1 )
-    {
-      mLabelPositions.at( et->new_label )->removeFromIndex( mActiveCandidatesIndex, pal );
-    }
-
-    if ( et->old_label != -1 )
-    {
-      mLabelPositions.at( et->old_label )->insertIntoIndex( mActiveCandidatesIndex, pal );
-    }
+    mLabelPositions.at( move.new_label )->removeFromIndex( mActiveCandidatesIndex, pal );
+    if ( move.old_label != -1 )
+      mLabelPositions.at( move.old_label )->insertIntoIndex( mActiveCandidatesIndex, pal );
   }
 
-  return retainedChain;
+  if ( best.empty() || pal->isCanceled() )
+    return nullptr;
+
+  auto features = std::make_unique<int[]>( best.size() );
+  auto labels = std::make_unique<int[]>( best.size() );
+  for ( size_t i = 0; i < best.size(); ++i )
+  {
+    features[i] = best[i].first;
+    labels[i] = best[i].second;
+  }
+  return new Chain{ static_cast<int>( best.size() ), bestDelta, features.release(), labels.release() };
 }
 
 
@@ -572,13 +424,21 @@ void Problem::chainSearch( QgsRenderContext & )
 
   std::fill( ok, ok + mFeatureCount, false );
 
+  // Only the active index is changed. The all-candidates index determines
+  // the initial priority queue order, which must stay unchanged. With equal
+  // penalties the order of multiple ejections cannot affect their sum.
+  if ( pal->mRules.isEmpty() && !mUnlabeledCostForFeature.empty()
+       && std::all_of( mUnlabeledCostForFeature.begin(), mUnlabeledCostForFeature.end(),
+                      [this]( double cost ) { return cost == mUnlabeledCostForFeature.front(); } ) )
+    mActiveCandidatesIndex.normalizeEmptyIndex();
+
   init_sol_falp();
 
   int iter = 0;
 
   // seed is actually the feature ID, maybe should be renamed?
   int seed;
-  while ( true )
+  while ( !pal->isCanceled() )
   {
     for ( seed = ( iter + 1 ) % mFeatureCount;
           ok[seed] && seed != iter;

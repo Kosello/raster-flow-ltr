@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /*
  *    libpal - Automated Placement of Labels Library
  *
@@ -28,6 +29,7 @@
  */
 
 #include "qgsgeometry.h"
+#include "qgslabelrectangle_p.h"
 #include "pal.h"
 #include "layer.h"
 #include "costcalculator.h"
@@ -123,8 +125,8 @@ std::unique_ptr<Problem> Pal::extractProblem( const QgsRectangle &extent, const 
   // and the consequence of inserting coordinates outside this extent is worse than the consequence of setting this value too large.)
   const QgsRectangle maxCoordinateExtentForSpatialIndices = extent.buffered( std::max( extent.width(), extent.height() ) * 1000 );
 
-  // to store obstacles
-  PalRtree< FeaturePart > obstacles( maxCoordinateExtentForSpatialIndices );
+  // Costing iterates obstacles in order and queries the candidate tree.
+  // No query needs a second spatial index of the obstacles themselves.
   PalRtree< LabelPosition > allCandidatesFirstRound( maxCoordinateExtentForSpatialIndices );
   std::vector< FeaturePart * > allObstacleParts;
   auto prob = std::make_unique< Problem >( maxCoordinateExtentForSpatialIndices );
@@ -142,6 +144,8 @@ std::unique_ptr<Problem> Pal::extractProblem( const QgsRectangle &extent, const 
   std::list< std::unique_ptr< Feats > > features;
 
   // prepare map boundary
+  const bool rectangularMap = QgsLabelRectangle::isRectangle( mapBoundary.constGet() );
+  const QgsRectangle mapBounds = mapBoundary.boundingBox();
   geos::unique_ptr mapBoundaryGeos( QgsGeos::asGeos( mapBoundary ) );
   geos::prepared_unique_ptr mapBoundaryPrepared( GEOSPrepare_r( QgsGeosContext::get(), mapBoundaryGeos.get() ) );
 
@@ -220,7 +224,6 @@ std::unique_ptr<Problem> Pal::extractProblem( const QgsRectangle &extent, const 
       for ( int i = 0; i < featurePart->getNumSelfObstacles(); i++ )
       {
         FeaturePart *selfObstacle =  featurePart->getSelfObstacle( i );
-        obstacles.insert( selfObstacle, selfObstacle->boundingBox() );
         allObstacleParts.emplace_back( selfObstacle );
 
         if ( !featurePart->getSelfObstacle( i )->getHoleOf() )
@@ -238,18 +241,19 @@ std::unique_ptr<Problem> Pal::extractProblem( const QgsRectangle &extent, const 
       // purge candidates that violate known constraints, eg
       // - they are outside the bbox
       // - they violate a labeling rule
-      candidates.erase( std::remove_if( candidates.begin(), candidates.end(), [&mapBoundaryPrepared, &labelContext, this]( std::unique_ptr< LabelPosition > &candidate )
+      candidates.erase( std::remove_if( candidates.begin(), candidates.end(), [&mapBoundaryPrepared, &labelContext, rectangularMap, &mapBounds, this]( std::unique_ptr< LabelPosition > &candidate )
       {
-        if ( showPartialLabels() )
+        // A label strictly inside a rectangular map satisfies either
+        // boundary test. Edge cases and custom clip shapes still use GEOS.
+        bool inside = false;
+        if ( rectangularMap && !candidate->nextPart() )
         {
-          if ( !candidate->intersects( mapBoundaryPrepared.get() ) )
-            return true;
+          const QgsRectangle box = candidate->outerBoundingBox();
+          inside = !box.isEmpty() && box.xMinimum() > mapBounds.xMinimum() && box.xMaximum() < mapBounds.xMaximum()
+                   && box.yMinimum() > mapBounds.yMinimum() && box.yMaximum() < mapBounds.yMaximum();
         }
-        else
-        {
-          if ( !candidate->within( mapBoundaryPrepared.get() ) )
-            return true;
-        }
+        if ( !inside && !( showPartialLabels() ? candidate->intersects( mapBoundaryPrepared.get() ) : candidate->within( mapBoundaryPrepared.get() ) ) )
+          return true;
 
         for ( QgsAbstractLabelingEngineRule *rule : std::as_const( mRules ) )
         {
@@ -320,8 +324,6 @@ std::unique_ptr<Problem> Pal::extractProblem( const QgsRectangle &extent, const 
       if ( isCanceled() )
         break; // do not continue searching
 
-      // insert into obstacles
-      obstacles.insert( obstaclePart, obstaclePart->boundingBox() );
       allObstacleParts.emplace_back( obstaclePart );
       obstacleCount++;
     }
@@ -704,6 +706,8 @@ QList<LabelPosition *> Pal::solveProblem( Problem *prob, QgsRenderContext &conte
   if ( feedback )
     feedback->emit solvingPlacementFinished();
 
+  if ( isCanceled() )
+    return {};
   return prob->getSolution( displayAll, unlabeled );
 }
 
@@ -762,6 +766,19 @@ bool Pal::candidatesAreConflicting( const LabelPosition *lp1, const LabelPositio
 
   if ( lp1->getProblemFeatureId() == lp2->getProblemFeatureId() )
     return false;
+
+  // A symmetric box comparison is cheaper than constructing and caching
+  // every pair. Keep the original cache for rules, margins, mixed bounds,
+  // repeated-label distances and all complex or rotated geometries.
+  if ( mRules.isEmpty() && !lp1->nextPart() && !lp2->nextPart() && lp1->getAlpha() == 0 && lp2->getAlpha() == 0 )
+  {
+    const QgsLabelFeature *a = lp1->getFeaturePart()->feature();
+    const QgsLabelFeature *b = lp2->getFeaturePart()->feature();
+    if ( a->thinningSettings().labelMarginDistance() == 0 && b->thinningSettings().labelMarginDistance() == 0
+         && a->thinningSettings().noRepeatDistance() == 0 && b->thinningSettings().noRepeatDistance() == 0
+         && a->outerBounds().isNull() == b->outerBounds().isNull() )
+      return lp1->isInConflict( lp2 );
+  }
 
   // conflicts are commutative - so we always store them in the cache using the smaller id as the first element of the key pair
   auto key = qMakePair( std::min( lp1->globalId(), lp2->globalId() ), std::max( lp1->globalId(), lp2->globalId() ) );

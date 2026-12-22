@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   parlrtree.h
   ------------------------
@@ -16,6 +17,7 @@
 #include "RTree.h"
 #include "qgsrectangle.h"
 #include <array>
+#include <cmath>
 
 #ifndef QGSPALRTREE_H
 #define QGSPALRTREE_H
@@ -48,6 +50,24 @@ class PalRtree : public RTree<T *, float, 2, float>
       , mMaxBounds( maxBounds )
     {
 
+    }
+
+    // Call before the first insertion only. The original scaling can map
+    // even the full coordinate range to ~1e-26. Squaring a float of this
+    // size underflows, so branch selection cannot distinguish any areas.
+    // Use one power of two for both axes to preserve relative coordinates.
+    void normalizeEmptyIndex()
+    {
+      const double dx = mMaxBounds.width() / mXRes;
+      const double dy = mMaxBounds.height() / mYRes;
+      if ( !std::isnormal( static_cast<float>( dx ) ) || !std::isnormal( static_cast<float>( dy ) ) )
+        return;
+      const int power = std::ilogb( std::max( dx, dy ) );
+      if ( power < -40 )
+      {
+        mXRes = std::ldexp( mXRes, power );
+        mYRes = std::ldexp( mYRes, power );
+      }
     }
 
     /**

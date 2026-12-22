@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgspallabeling.cpp
   Smart labeling for vector layers
@@ -16,6 +17,8 @@
  ***************************************************************************/
 
 #include "qgspallabeling.h"
+#include "qgslabelrendercache_p.h"
+#include "qgslabelrectangle_p.h"
 #include "qgscolorutils.h"
 #include "qgstextlabelfeature.h"
 #include "qgsunittypes.h"
@@ -2075,112 +2078,132 @@ std::unique_ptr<QgsLabelFeature> QgsPalLayerSettings::registerFeatureWithDetails
 
   QgsTextFormat evaluatedFormat = mFormat;
 
-  QFont labelFont = evaluatedFormat.font();
-  // labelFont will be added to label feature for use during label painting
+  QgsLabelRenderCache *cache = QgsLabelRenderCache::current;
+  if ( cache && ( cache->settings != this || cache->context != &context ) )
+    cache = nullptr;
 
-  // data defined font units?
-  Qgis::RenderUnit fontunits = evaluatedFormat.sizeUnit();
-  exprVal = mDataDefinedProperties.value( QgsPalLayerSettings::Property::FontSizeUnit, context.expressionContext() );
-  if ( !QgsVariantUtils::isNull( exprVal ) )
+  QFont labelFont;
+  if ( cache && cache->fontReady )
   {
-    QString units = exprVal.toString();
-    if ( !units.isEmpty() )
+    labelFont = cache->font;
+    evaluatedFormat = cache->format;
+  }
+  else
+  {
+    labelFont = evaluatedFormat.font();
+    // labelFont will be added to label feature for use during label painting
+
+    // data defined font units?
+    Qgis::RenderUnit fontunits = evaluatedFormat.sizeUnit();
+    exprVal = mDataDefinedProperties.value( QgsPalLayerSettings::Property::FontSizeUnit, context.expressionContext() );
+    if ( !QgsVariantUtils::isNull( exprVal ) )
     {
-      bool ok;
-      Qgis::RenderUnit res = QgsUnitTypes::decodeRenderUnit( units, &ok );
-      if ( ok )
-        fontunits = res;
-    }
-  }
-
-  //data defined label size?
-  double fontSize = evaluatedFormat.size();
-  if ( mDataDefinedProperties.isActive( QgsPalLayerSettings::Property::Size ) )
-  {
-    context.expressionContext().setOriginalValueVariable( fontSize );
-    fontSize = mDataDefinedProperties.valueAsDouble( QgsPalLayerSettings::Property::Size, context.expressionContext(), fontSize );
-  }
-  if ( fontSize <= 0.0 )
-  {
-    return nullptr;
-  }
-
-  int fontPixelSize = QgsTextRenderer::sizeToPixel( fontSize, context, fontunits, evaluatedFormat.sizeMapUnitScale() );
-  // don't try to show font sizes less than 1 pixel (Qt complains)
-  if ( fontPixelSize < 1 )
-  {
-    return nullptr;
-  }
-  labelFont.setPixelSize( fontPixelSize );
-
-  // NOTE: labelFont now always has pixelSize set, so pointSize or pointSizeF might return -1
-
-  // defined 'minimum/maximum pixel font size'?
-  if ( fontunits == Qgis::RenderUnit::MapUnits )
-  {
-    if ( mDataDefinedProperties.valueAsBool( QgsPalLayerSettings::Property::FontLimitPixel, context.expressionContext(), fontLimitPixelSize ) )
-    {
-      int fontMinPixel = mDataDefinedProperties.valueAsInt( QgsPalLayerSettings::Property::FontMinPixel, context.expressionContext(), fontMinPixelSize );
-      int fontMaxPixel = mDataDefinedProperties.valueAsInt( QgsPalLayerSettings::Property::FontMaxPixel, context.expressionContext(), fontMaxPixelSize );
-
-      if ( fontMinPixel > labelFont.pixelSize() || labelFont.pixelSize() > fontMaxPixel )
+      QString units = exprVal.toString();
+      if ( !units.isEmpty() )
       {
-        return nullptr;
+        bool ok;
+        Qgis::RenderUnit res = QgsUnitTypes::decodeRenderUnit( units, &ok );
+        if ( ok )
+          fontunits = res;
       }
     }
-  }
 
-  // NOTE: the following parsing functions calculate and store any data defined values for later use in QgsPalLabeling::drawLabeling
-  // this is done to provide clarity, and because such parsing is not directly related to PAL feature registration calculations
-
-  // calculate rest of font attributes and store any data defined values
-  // this is done here for later use in making label backgrounds part of collision management (when implemented)
-  labelFont.setCapitalization( QFont::MixedCase ); // reset this - we don't use QFont's handling as it breaks with curved labels
-
-  parseTextStyle( labelFont, fontunits, context );
-  if ( mDataDefinedProperties.hasActiveProperties() )
-  {
-    parseTextFormatting( context );
-    parseTextBuffer( context );
-    parseTextMask( context );
-    parseShapeBackground( context );
-    parseDropShadow( context );
-  }
-
-  if ( dataDefinedValues.contains( QgsPalLayerSettings::Property::TabStopDistance ) )
-  {
-    QList<QgsTextFormat::Tab> tabPositions;
-    if ( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).userType() == QMetaType::Type::QVariantList )
+    //data defined label size?
+    double fontSize = evaluatedFormat.size();
+    if ( mDataDefinedProperties.isActive( QgsPalLayerSettings::Property::Size ) )
     {
-      const QVariantList parts = dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toList();
-      for ( const QVariant &part : parts )
+      context.expressionContext().setOriginalValueVariable( fontSize );
+      fontSize = mDataDefinedProperties.valueAsDouble( QgsPalLayerSettings::Property::Size, context.expressionContext(), fontSize );
+    }
+    if ( fontSize <= 0.0 )
+    {
+      return nullptr;
+    }
+
+    int fontPixelSize = QgsTextRenderer::sizeToPixel( fontSize, context, fontunits, evaluatedFormat.sizeMapUnitScale() );
+    // don't try to show font sizes less than 1 pixel (Qt complains)
+    if ( fontPixelSize < 1 )
+    {
+      return nullptr;
+    }
+    labelFont.setPixelSize( fontPixelSize );
+
+    // NOTE: labelFont now always has pixelSize set, so pointSize or pointSizeF might return -1
+
+    // defined 'minimum/maximum pixel font size'?
+    if ( fontunits == Qgis::RenderUnit::MapUnits )
+    {
+      if ( mDataDefinedProperties.valueAsBool( QgsPalLayerSettings::Property::FontLimitPixel, context.expressionContext(), fontLimitPixelSize ) )
       {
-        tabPositions.append( QgsTextFormat::Tab( part.toDouble() ) );
+        int fontMinPixel = mDataDefinedProperties.valueAsInt( QgsPalLayerSettings::Property::FontMinPixel, context.expressionContext(), fontMinPixelSize );
+        int fontMaxPixel = mDataDefinedProperties.valueAsInt( QgsPalLayerSettings::Property::FontMaxPixel, context.expressionContext(), fontMaxPixelSize );
+
+        if ( fontMinPixel > labelFont.pixelSize() || labelFont.pixelSize() > fontMaxPixel )
+        {
+          return nullptr;
+        }
       }
-      evaluatedFormat.setTabPositions( tabPositions );
     }
-    else if ( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).userType() == QMetaType::Type::QStringList )
+
+    // NOTE: the following parsing functions calculate and store any data defined values for later use in QgsPalLabeling::drawLabeling
+    // this is done to provide clarity, and because such parsing is not directly related to PAL feature registration calculations
+
+    // calculate rest of font attributes and store any data defined values
+    // this is done here for later use in making label backgrounds part of collision management (when implemented)
+    labelFont.setCapitalization( QFont::MixedCase ); // reset this - we don't use QFont's handling as it breaks with curved labels
+
+    parseTextStyle( labelFont, fontunits, context );
+    if ( mDataDefinedProperties.hasActiveProperties() )
     {
-      const QStringList parts = dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toStringList();
-      for ( const QString &part : parts )
+      parseTextFormatting( context );
+      parseTextBuffer( context );
+      parseTextMask( context );
+      parseShapeBackground( context );
+      parseDropShadow( context );
+    }
+
+    if ( dataDefinedValues.contains( QgsPalLayerSettings::Property::TabStopDistance ) )
+    {
+      QList<QgsTextFormat::Tab> tabPositions;
+      if ( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).userType() == QMetaType::Type::QVariantList )
       {
-        tabPositions.append( QgsTextFormat::Tab( part.toDouble() ) );
+        const QVariantList parts = dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toList();
+        for ( const QVariant &part : parts )
+        {
+          tabPositions.append( QgsTextFormat::Tab( part.toDouble() ) );
+        }
+        evaluatedFormat.setTabPositions( tabPositions );
       }
-      evaluatedFormat.setTabPositions( tabPositions );
+      else if ( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).userType() == QMetaType::Type::QStringList )
+      {
+        const QStringList parts = dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toStringList();
+        for ( const QString &part : parts )
+        {
+          tabPositions.append( QgsTextFormat::Tab( part.toDouble() ) );
+        }
+        evaluatedFormat.setTabPositions( tabPositions );
+      }
+      else
+      {
+        evaluatedFormat.setTabPositions( tabPositions );
+        evaluatedFormat.setTabStopDistance( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toDouble() );
+      }
     }
-    else
+
+    evaluatedFormat.setFont( labelFont );
+    // undo scaling by symbology reference scale, as this would have been applied in the previous call to QgsTextRenderer::sizeToPixel and we risk
+    // double-applying it if we don't re-adjust, since all the text format metric calculations assume an unscaled format font size is present
+    const double symbologyReferenceScaleFactor = context.symbologyReferenceScale() > 0 ? context.symbologyReferenceScale() / context.rendererScale() : 1;
+    evaluatedFormat.setSize( labelFont.pixelSize() / symbologyReferenceScaleFactor );
+    evaluatedFormat.setSizeUnit( Qgis::RenderUnit::Pixels );
+
+    if ( cache )
     {
-      evaluatedFormat.setTabPositions( tabPositions );
-      evaluatedFormat.setTabStopDistance( dataDefinedValues.value( QgsPalLayerSettings::Property::TabStopDistance ).toDouble() );
+      cache->font = labelFont;
+      cache->format = evaluatedFormat;
+      cache->fontReady = true;
     }
   }
-
-  evaluatedFormat.setFont( labelFont );
-  // undo scaling by symbology reference scale, as this would have been applied in the previous call to QgsTextRenderer::sizeToPixel and we risk
-  // double-applying it if we don't re-adjust, since all the text format metric calculations assume an unscaled format font size is present
-  const double symbologyReferenceScaleFactor = context.symbologyReferenceScale() > 0 ? context.symbologyReferenceScale() / context.rendererScale() : 1;
-  evaluatedFormat.setSize( labelFont.pixelSize() / symbologyReferenceScaleFactor );
-  evaluatedFormat.setSizeUnit( Qgis::RenderUnit::Pixels );
 
   QString labelText;
 
@@ -2334,9 +2357,27 @@ std::unique_ptr<QgsLabelFeature> QgsPalLayerSettings::registerFeatureWithDetails
     case Qgis::LabelPlacement::OrderedPositionsAroundPoint:
     case Qgis::LabelPlacement::OutsidePolygons:
     {
-      // non-curved labels always require document and metrics
-      doc = QgsTextDocument::fromTextAndFormat( {labelText }, evaluatedFormat );
-      calculateLabelSize( labelFontMetrics, labelText, context, evaluatedFormat, &doc, &documentMetrics, labelSize, rotatedSize, outerBounds );
+      // Reuse only the final text layout. Feature expressions, geometry,
+      // obstacles, placement, thinning and collision costs are independent.
+      auto *slot = cache && labelText.size() <= 128 ? &cache->layouts[qHash( labelText ) % cache->layouts.size()] : nullptr;
+      if ( slot && *slot && ( *slot )->text == labelText && ( *slot )->text.isNull() == labelText.isNull() )
+      {
+        const auto &layout = **slot;
+        doc = layout.document;
+        documentMetrics = layout.metrics;
+        labelSize = layout.size;
+        rotatedSize = layout.rotatedSize;
+        outerBounds = layout.outerBounds;
+      }
+      else
+      {
+        doc = QgsTextDocument::fromTextAndFormat( {labelText }, evaluatedFormat );
+        calculateLabelSize( labelFontMetrics, labelText, context, evaluatedFormat, &doc, &documentMetrics, labelSize, rotatedSize, outerBounds );
+        if ( slot && !*slot )
+        {
+          slot->reset( new QgsLabelRenderCache::Layout{ labelText, doc, documentMetrics, labelSize, rotatedSize, outerBounds } );
+        }
+      }
       break;
     }
   }
@@ -4237,7 +4278,7 @@ bool QgsPalLabeling::geometryRequiresPreparation( const QgsGeometry &geometry, Q
     return true;
 
   //requires fixing
-  if ( geometry.type() == Qgis::GeometryType::Polygon && !geometry.isGeosValid() )
+  if ( geometry.type() == Qgis::GeometryType::Polygon && !QgsLabelRectangle::isRectangle( geometry.constGet() ) && !geometry.isGeosValid() )
     return true;
 
   return false;

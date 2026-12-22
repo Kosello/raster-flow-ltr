@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsgdalprovider.cpp  -  QGIS Data provider for
                            GDAL rasters
@@ -63,6 +64,9 @@
 #include <cpl_conv.h>
 #include <cpl_minixml.h>
 #include <cpl_string.h>
+#ifdef Q_OS_WIN
+#include "qgslocaltiff_p.h"
+#endif
 
 #define ERRMSG(message) QGS_ERROR_MESSAGE(message,"GDAL provider")
 #define ERR(message) QgsError(message,"GDAL provider")
@@ -380,6 +384,23 @@ bool QgsGdalProvider::cacheGdalHandlesForLaterReuse( QgsGdalProvider *provider,
     }
     else
     {
+#ifdef Q_OS_WIN
+      // An interrupted draw and its replacement can use two independent
+      // datasets. The cancelled one usually returns first. Closing the warm
+      // replacement here would flush its blocks on the GUI thread. Allow
+      // one overlapping reader within the existing global handle limit.
+      if ( mgDatasetCacheSize < MAX_CACHE_SIZE && iter.value().size() == 1
+           && gdalDataset && gdalDataset == gdalBaseDataset
+           && GDALGetAccess( gdalDataset ) == GA_ReadOnly
+           && GDALGetDriverByName( "GTiff" ) == GDALGetDatasetDriver( gdalDataset )
+           && QgsLocalTiff::isLargeLocalFile( QString::fromUtf8( GDALGetDescription( gdalDataset ) ) ) )
+      {
+        // takeFirst() will pick the most recently returned dataset.
+        iter.value().prepend( DatasetPair{ gdalBaseDataset, gdalDataset } );
+        ++mgDatasetCacheSize;
+        return true;
+      }
+#endif
       return false;
     }
   }
@@ -709,7 +730,10 @@ QgsRasterBlock *QgsGdalProvider::block( int bandNo, const QgsRectangle &extent, 
   }
   if ( !readBlock( bandNo, extent, width, height, block->bits(), feedback ) )
   {
-    block->setError( { tr( "Error occurred while reading block." ), QStringLiteral( "GDAL" ) } );
+    // An interrupted GDAL resample can return CE_Failure with CPLE_None.
+    // Only the caller's explicit cancellation identifies a discarded block.
+    if ( !feedback || !feedback->isCanceled() )
+      block->setError( { tr( "Error occurred while reading block." ), QStringLiteral( "GDAL" ) } );
     block->setIsNoData();
     block->setValid( false );
     return block.release();
@@ -858,6 +882,9 @@ static GDALRIOResampleAlg getGDALResamplingAlg( Qgis::RasterResamplingMethod met
 bool QgsGdalProvider::readBlock( int bandNo, QgsRectangle  const &reqExtent, int bufferWidthPix, int bufferHeightPix, void *data, QgsRasterBlockFeedback *feedback )
 {
   QMutexLocker locker( mpMutex );
+  // An obsolete RGB render must not start reading the next band.
+  if ( feedback && feedback->isCanceled() )
+    return false;
   if ( !initIfNeeded() )
     return false;
 
@@ -1018,6 +1045,17 @@ bool QgsGdalProvider::readBlock( int bandNo, QgsRectangle  const &reqExtent, int
         method = mZoomedOutResamplingMethod;
       }
       sExtraArg.eResampleAlg = getGDALResamplingAlg( method );
+
+      // Stop an in-flight TIFF average without publishing progress from
+      // GDAL worker threads. Keep the existing resampling grid and algorithm.
+      if ( feedback && mDriverName == QLatin1String( "GTiff" ) && sExtraArg.eResampleAlg == GRIORA_Average )
+      {
+        sExtraArg.pfnProgress = []( double, const char *, void *data ) -> int
+        {
+          return !static_cast<QgsRasterBlockFeedback *>( data )->isCanceled();
+        };
+        sExtraArg.pProgressData = feedback;
+      }
 
       if ( mMaskBandExposedAsAlpha &&
            bandNo == GDALGetRasterCount( mGdalDataset ) + 1 &&

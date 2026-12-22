@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
                          qgsalgorithmjoinbylocation.cpp
                          ---------------------
@@ -174,9 +175,27 @@ QVariantMap QgsJoinByLocationAlgorithm::processAlgorithm( const QVariantMap &par
     case OneToMany:
     case JoinToFirst:
     {
-      if ( mBaseSource->featureCount() > 0 && mJoinSource->featureCount() > 0 && mBaseSource->featureCount() < mJoinSource->featureCount() )
+      const long long baseCount = mBaseSource->featureCount();
+      const long long joinCount = mJoinSource->featureCount();
+      bool scanInput = baseCount > 0 && joinCount > 0 && baseCount < joinCount;
+
+      // When sizes are within a factor of two, prefer probing the only
+      // indexed layer. Keep the original direction for ordered first matches,
+      // transformations, unknown index state and substantially skewed sizes.
+      if ( mJoinMethod == OneToMany && baseCount > 0 && joinCount > 0
+           && std::max( baseCount, joinCount ) - std::min( baseCount, joinCount ) <= std::min( baseCount, joinCount )
+           && mBaseSource->sourceCrs() == mJoinSource->sourceCrs() )
       {
-        // joining FEWER features to a layer with MORE features. So we iterate over the FEW features and find matches from the MANY
+        const auto baseIndex = mBaseSource->hasSpatialIndex();
+        const auto joinIndex = mJoinSource->hasSpatialIndex();
+        if ( baseIndex == Qgis::SpatialIndexPresence::NotPresent && joinIndex == Qgis::SpatialIndexPresence::Present )
+          scanInput = true;
+        else if ( baseIndex == Qgis::SpatialIndexPresence::Present && joinIndex == Qgis::SpatialIndexPresence::NotPresent )
+          scanInput = false;
+      }
+
+      if ( scanInput )
+      {
         processAlgorithmByIteratingOverInputSource( context, feedback );
       }
       else
@@ -323,6 +342,9 @@ void QgsJoinByLocationAlgorithm::processAlgorithmByIteratingOverJoinedSource( Qg
     feedback->setProgress( i * step );
   }
 
+  // A single input feature may match several features in a one-to-many join.
+  mJoinedCount = mAddedIds.size();
+
   if ( !mDiscardNonMatching || mUnjoinedFeatures )
   {
     QgsFeatureIds unjoinedIds = mBaseSource->allFeatureIds();
@@ -465,7 +487,6 @@ bool QgsJoinByLocationAlgorithm::processFeatureFromJoinSource( QgsFeature &joinF
         ok = true;
 
       mAddedIds.insert( baseFeature.id() );
-      mJoinedCount++;
     }
   }
   return ok;

@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsmaprenderercache.h
   --------------------------------------
@@ -176,6 +177,8 @@ class CORE_EXPORT QgsMapRendererCache : public QObject
     void layerRequestedRepaint();
 
   private:
+
+    friend struct QgsPreviewSource;
 
     struct CacheParameters
     {

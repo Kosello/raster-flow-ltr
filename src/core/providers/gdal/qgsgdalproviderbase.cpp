@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsgdalproviderbase.cpp  - Common base class for GDAL and WCS provider
                              -------------------
@@ -31,6 +32,10 @@
 #include <QRegularExpression>
 #include <QRegularExpressionMatch>
 #include <QFileInfo>
+#ifdef Q_OS_WIN
+#include "qgslocaltiff_p.h"
+#include <QScopeGuard>
+#endif
 
 QgsGdalProviderBase::QgsGdalProviderBase()
 {
@@ -295,6 +300,22 @@ QgsRectangle QgsGdalProviderBase::extent( GDALDatasetH gdalDataset )const
   return extent;
 }
 
+#ifdef Q_OS_WIN
+// The Windows launcher enables a 1 MB VSI file cache. For large local TIFFs
+// this duplicates OS buffering and serializes many small reads during zoom-out.
+// Leave other cache configurations, virtual paths and remote drives alone.
+static bool bypassLocalTiffCache( const QString &uri )
+{
+  if ( CPLGetThreadLocalConfigOption( "VSI_CACHE", nullptr )
+       || CPLGetThreadLocalConfigOption( "VSI_CACHE_SIZE", nullptr )
+       || !CPLTestBool( CPLGetConfigOption( "VSI_CACHE", "NO" ) )
+       || !EQUAL( CPLGetConfigOption( "VSI_CACHE_SIZE", "" ), "1000000" ) )
+    return false;
+
+  return QgsLocalTiff::isLargeLocalFile( uri );
+}
+#endif
+
 GDALDatasetH QgsGdalProviderBase::gdalOpen( const QString &uri, unsigned int nOpenFlags )
 {
   QVariantMap parts = decodeGdalUri( uri );
@@ -330,7 +351,23 @@ GDALDatasetH QgsGdalProviderBase::gdalOpen( const QString &uri, unsigned int nOp
   }
 
   QString gdalUri = encodeGdalUri( parts );
-  GDALDatasetH hDS = GDALOpenEx( gdalUri.toUtf8().constData(), nOpenFlags, nullptr, papszOpenOptions, nullptr );
+  GDALDatasetH hDS = nullptr;
+  {
+#ifdef Q_OS_WIN
+    // VSI selects the wrapper at open time. Restore the calling thread before
+    // any fallback opens, including when opening an invalid TIFF fails.
+    const bool bypass = !( nOpenFlags & GDAL_OF_UPDATE ) && vsiPrefix.isEmpty() && vsiSuffix.isEmpty()
+                        && bypassLocalTiffCache( gdalUri );
+    if ( bypass )
+      CPLSetThreadLocalConfigOption( "VSI_CACHE", "FALSE" );
+    const auto restoreVsiCache = qScopeGuard( [bypass]
+    {
+      if ( bypass )
+        CPLSetThreadLocalConfigOption( "VSI_CACHE", nullptr );
+    } );
+#endif
+    hDS = GDALOpenEx( gdalUri.toUtf8().constData(), nOpenFlags, nullptr, papszOpenOptions, nullptr );
+  }
 
   if ( !hDS )
   {

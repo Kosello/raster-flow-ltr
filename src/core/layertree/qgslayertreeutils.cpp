@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgslayertreeutils.cpp
   --------------------------------------
@@ -20,6 +21,7 @@
 #include "qgslogger.h"
 
 #include <QDomElement>
+#include <QHash>
 #include <QTextStream>
 
 static void _readOldLegendGroup( const QDomElement &groupElem, QgsLayerTreeGroup *parent );
@@ -314,6 +316,17 @@ void QgsLayerTreeUtils::storeOriginalLayersProperties( QgsLayerTreeGroup *group,
 {
   const QDomElement projectLayersElement { doc->documentElement().firstChildElement( QStringLiteral( "projectlayers" ) ) };
 
+  // Match each layer to its original DOM node once, regardless of tree order.
+  // Keep the first match if a project contains duplicate IDs.
+  QHash<QString, QDomElement> originalLayers;
+  for ( QDomElement layerElement = projectLayersElement.firstChildElement( QStringLiteral( "maplayer" ) );
+        !layerElement.isNull(); layerElement = layerElement.nextSiblingElement() )
+  {
+    const QString id = layerElement.firstChildElement( QStringLiteral( "id" ) ).firstChild().nodeValue();
+    if ( !originalLayers.contains( id ) )
+      originalLayers.insert( id, layerElement );
+  }
+
   std::function<void ( QgsLayerTreeNode * )> _store = [ & ]( QgsLayerTreeNode * node )
   {
     if ( QgsLayerTree::isLayer( node ) )
@@ -324,19 +337,18 @@ void QgsLayerTreeUtils::storeOriginalLayersProperties( QgsLayerTreeGroup *group,
         if ( l->type() == Qgis::LayerType::Annotation )
           return;
 
-        QDomElement layerElement { projectLayersElement.firstChildElement( QStringLiteral( "maplayer" ) ) };
-        while ( ! layerElement.isNull() )
+        const auto it = originalLayers.constFind( l->id() );
+        if ( it != originalLayers.constEnd() )
         {
-          const QString id( layerElement.firstChildElement( QStringLiteral( "id" ) ).firstChild().nodeValue() );
-          if ( id == l->id() )
-          {
-            QString str;
-            QTextStream stream( &str );
-            layerElement.save( stream, 4 /*indent*/ );
-            l->setOriginalXmlProperties( QStringLiteral( "<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>\n%1" ).arg( str ) );
-            break;
-          }
-          layerElement = layerElement.nextSiblingElement( );
+          QString str;
+          QTextStream stream( &str );
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+          // QDom checks the stream codec for every character, even for a
+          // QString destination. Avoid expensive system code page conversions.
+          stream.setCodec( "UTF-8" );
+#endif
+          it.value().save( stream, 4 /*indent*/ );
+          l->setOriginalXmlProperties( QStringLiteral( "<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>\n%1" ).arg( str ) );
         }
       }
     }

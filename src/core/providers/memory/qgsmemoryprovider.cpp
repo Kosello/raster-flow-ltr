@@ -1,3 +1,4 @@
+// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
     memoryprovider.cpp - provider with storage in memory
     ------------------
@@ -14,6 +15,7 @@
  ***************************************************************************/
 
 #include "qgsmemoryprovider.h"
+#include "qgseditimagerevision_p.h"
 #include "moc_qgsmemoryprovider.cpp"
 #include "qgsmemoryfeatureiterator.h"
 
@@ -419,6 +421,7 @@ void QgsMemoryProvider::handlePostCloneOperations( QgsVectorDataProvider *source
 // returns TRUE if all features were added successfully, or FALSE if any feature could not be added
 bool QgsMemoryProvider::addFeatures( QgsFeatureList &flist, Flags flags )
 {
+  QgsEditImageRevision::invalidate();
   bool result = true;
   // whether or not to update the layer extent on the fly as we add features
   const bool updateExtent = mFeatures.isEmpty() || !mExtent.isEmpty();
@@ -540,6 +543,7 @@ bool QgsMemoryProvider::addFeatures( QgsFeatureList &flist, Flags flags )
 
 bool QgsMemoryProvider::deleteFeatures( const QgsFeatureIds &id )
 {
+  QgsEditImageRevision::invalidate();
   for ( QgsFeatureIds::const_iterator it = id.begin(); it != id.end(); ++it )
   {
     const QgsFeatureMap::iterator fit = mFeatures.find( *it );
@@ -720,6 +724,7 @@ bool QgsMemoryProvider::changeAttributeValues( const QgsChangedAttributesMap &at
 
 bool QgsMemoryProvider::changeGeometryValues( const QgsGeometryMap &geometry_map )
 {
+  QgsEditImageRevision::invalidate();
   for ( QgsGeometryMap::const_iterator it = geometry_map.begin(); it != geometry_map.end(); ++it )
   {
     const QgsFeatureMap::iterator fit = mFeatures.find( it.key() );
@@ -787,6 +792,7 @@ QString QgsMemoryProvider::subsetStringHelpUrl() const
 
 bool QgsMemoryProvider::createSpatialIndex()
 {
+  QgsEditImageRevision::invalidate();
   if ( !mSpatialIndex )
   {
     mSpatialIndex = std::make_unique<QgsSpatialIndex>();
@@ -819,6 +825,7 @@ Qgis::VectorProviderCapabilities QgsMemoryProvider::capabilities() const
 
 bool QgsMemoryProvider::truncate()
 {
+  QgsEditImageRevision::invalidate();
   mFeatures.clear();
   clearMinMaxCache();
   mExtent.setNull();
