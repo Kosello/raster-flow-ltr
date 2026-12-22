@@ -1,0 +1,2197 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Raster Flow LTR · Messatlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#113e34;background:#f4f6f1;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1080px;padding:24px;margin:auto}
+header{background:#05392f;color:#f8faef;border-bottom:5px solid #b3eb62}
+header>div{padding-block:36px 30px}
+header p{margin:0;color:#c0e0d6}h1{font-size:clamp(32px,5vw,52px);line-height:1.04;letter-spacing:-.045em;margin:12px 0}
+small,.tag{font-weight:700;letter-spacing:.11em;text-transform:uppercase;font-size:12px}.tag{color:#c6fa82}
+form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:6px 0 24px}label{font-weight:600;display:grid;gap:6px;font-size:14px}
+select,button{font:inherit;font-weight:600;font-size:15px;color:inherit;background:white;border:1px solid #95aea2;border-radius:6px;padding:10px 12px;min-height:44px;cursor:pointer}
+button:hover,select:hover{border-color:#12634b}select:disabled{opacity:.55;cursor:default}
+section{padding:26px 30px;background:white;border:1px solid #dae3db;border-radius:14px}
+h2{font-size:clamp(24px,4vw,36px);line-height:1.1;letter-spacing:-.035em;margin:6px 0 10px}
+#note{max-width:86ch;margin:0;color:#4d605b}
+#legend{display:flex;gap:9px 22px;flex-wrap:wrap;align-items:center;font-size:14px;margin:20px 0 10px}
+#legend i{width:20px;height:10px;display:inline-block;margin-right:6px;border-radius:2px}
+.a{background:#9daead}.b{background:#08775c}.slow .b,.b.warn{background:#b24c1d}
+details{border-top:1px solid #dfe7df}summary{cursor:pointer;list-style:none;padding:17px 0;display:grid;grid-template-columns:30% 1fr 106px;gap:6px 18px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:#f7faf6}summary b{font-weight:650}summary b:before{content:'+';display:inline-block;color:#397661;width:21px}
+details[open] b:before{content:'−'}summary strong{font-size:23px;letter-spacing:-.03em;color:#08775c;text-align:right}
+summary small{display:block;color:#546962;margin-left:21px;font-weight:500;letter-spacing:0;text-transform:none;font-size:14px}
+.slow strong{color:#a74418}.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;font-size:14px;text-align:right}
+.track{background:#f0f3ef;border-radius:2px}.track i{display:block;height:11px;border-radius:2px}
+.meta{padding:12px 16px 14px;margin-bottom:16px;background:#eff6f0;font-size:14px;line-height:1.7;border-radius:6px}
+footer{padding:8px 0 30px;font-size:14px;color:#425950}
+:focus-visible{outline:3px solid #38876b;outline-offset:3px}
+@media(max-width:740px){main,header>div{padding:18px 12px}section{padding:18px 13px}summary{grid-template-columns:1fr auto;gap:10px}.bars{grid-column:1/-1;grid-row:2}.bar{grid-template-columns:1fr 100px}.track i{height:9px}label:first-child{width:100%}select{max-width:100%}summary strong{font-size:20px}}
+@media print{header{background:white;color:#123}.tag,header p{color:#345}form{display:none}details{break-inside:avoid}*{print-color-adjust:exact}section{border:0;padding:0}}
+</style>
+<header><div><div class="tag">Raster Flow LTR &nbsp; / &nbsp; QGIS 3.44.17</div>
+<h1>Was wird schneller?</h1>
+<p id="count"></p></div></header>
+<main>
+<form onsubmit="return false">
+<label>Testgruppe<select id="group"></select></label>
+<label>Skalierung<select id="scale"><option value="">Alle</option><option>125</option><option>150</option><option>200</option></select></label>
+<label>Messgröße<select id="stat"><option value="mid">Hauptwert</option><option value="p95">95. Perzentil</option></select></label>
+<label>Reihenfolge<select id="order"><option value="std">Nach Test</option><option value="best">Größter Gewinn</option><option value="worst">Kleinster Gewinn</option></select></label>
+<button type="button" id="expand">Details anzeigen</button>
+</form>
+<section><small id="index"></small>
+<h2 id="title"></h2><p id="note"></p>
+<div id="legend"></div>
+<div id="list" aria-live="polite"></div></section>
+<footer><p><b>So liest du das Diagramm</b> · Jede Zeile hat eine eigene lineare Skala, die bei null beginnt. Kürzer ist besser. Der Faktor teilt den ersten Wert durch den zweiten. 2× entspricht einer Halbierung. Orange markiert eine Zunahme. Bei null Ereignissen steht die absolute Anzahl anstelle eines Faktors. Die Messwerte links und rechts der Versionswechsel beziehen sich jeweils auf denselben Test.</p>
+<p>Der Hauptwert ist der Median je Version, bei gezählten Pausen die Summe. P95 bezeichnet den Wert, den 95 % der gemessenen Zeiten nicht überschreiten. Öffne eine Zeile für Stichprobengrößen und verfügbare Paarwerte. Paare zeigen die Streuung einzelner Läufe. Der Gesamtfaktor kann davon abweichen. Die Werte werden vor dem Runden berechnet.</p>
+<p>Historische Tests der Windows-Piloten mit synthetischen Daten und wechselnder Rechnerlast. Qt-Timer messen Pausen der Ereignisverarbeitung. Die Versuche messen weder die Bildrate noch die Latenz am Monitor. Kleine Unterschiede sind unsicher. Faktoren aus verschiedenen Testgruppen lassen sich nicht multiplizieren. Die Daten stammen aus der Entwicklung vor dem vollständigen Neubau.</p></footer>
+<noscript>Diese Offline-Ansicht erfordert JavaScript. Alle Messwerte stehen auch in der CSV-Datei.</noscript>
+</main>
+<script id="data" type="application/json">[
+  {
+    "name": "Raster · erster Aufruf",
+    "a": "Original",
+    "b": "Raster",
+    "note": "Zwölf überlagerte GeoTIFFs mit insgesamt 10,81 GB. Der erste große Ausschnitt ist ein eigener Test. Die Gesamtkarte mit 25 Ebenen überschritt im Original das Zeitlimit von 40 Sekunden und bekommt deshalb keinen Faktor.",
+    "rows": [
+      {
+        "t": "Erster großer Ausschnitt",
+        "a": 2169.942,
+        "b": 460.04,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          4.476,
+          4.982
+        ],
+        "raw": [
+          [
+            2154.642,
+            2185.242
+          ],
+          [
+            481.429,
+            438.651
+          ]
+        ]
+      },
+      {
+        "t": "Gleicher Ausschnitt erneut",
+        "a": 180.6775,
+        "b": 133.8135,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          1.207,
+          1.509
+        ],
+        "raw": [
+          [
+            170.087,
+            191.268
+          ],
+          [
+            140.879,
+            126.748
+          ]
+        ]
+      },
+      {
+        "t": "Groß mit 13 Vektorebenen",
+        "a": 352.6025,
+        "b": 302.0235,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          1.119,
+          1.218
+        ],
+        "raw": [
+          [
+            344.794,
+            360.411
+          ],
+          [
+            308.023,
+            296.024
+          ]
+        ]
+      },
+      {
+        "t": "Kleiner Ausschnitt",
+        "a": 112.2595,
+        "b": 77.0955,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          1.403,
+          1.51
+        ],
+        "raw": [
+          [
+            109.25,
+            115.269
+          ],
+          [
+            77.866,
+            76.325
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "XXL · schnelle Eingaben",
+    "a": "Navigation",
+    "b": "Vorschau",
+    "note": "Zwei Zooms und zwei Verschiebungen in 480 ms. 25 Ebenen, 1.250 × 938 Pixel, Qt-Timer mit 10 ms Intervall. Pro Lauf zählen wir die längste Pause und messen bis zum Endbild. P95 und Speicher sind Mediane der Laufwerte.",
+    "rows": [
+      {
+        "t": "Desktop · längste Pause",
+        "a": 184.015,
+        "b": 65.155,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          2.443,
+          3.31
+        ],
+        "raw": [
+          [
+            178.24,
+            189.79
+          ],
+          [
+            72.97,
+            57.34
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · fertige Karte",
+        "a": 4750.67,
+        "b": 4387.82,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          1.089,
+          1.076
+        ],
+        "raw": [
+          [
+            4855.41,
+            4645.93
+          ],
+          [
+            4457.36,
+            4318.28
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · P95 der Pausen",
+        "a": 137.08,
+        "b": 11.74,
+        "n": 2,
+        "u": "ms",
+        "pairs": [
+          12.158,
+          11.245
+        ],
+        "raw": [
+          [
+            134.95,
+            139.21
+          ],
+          [
+            11.1,
+            12.38
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · Speicherspitze",
+        "a": 4667.5,
+        "b": 4695.3,
+        "n": 2,
+        "u": "MB",
+        "pairs": [
+          0.993,
+          0.995
+        ],
+        "raw": [
+          [
+            4673.4,
+            4661.6
+          ],
+          [
+            4706.7,
+            4683.9
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · Pausen über 50 ms",
+        "a": 33,
+        "b": 5,
+        "n": 2,
+        "u": "gesamt"
+      },
+      {
+        "t": "Kartenfenster · längste Pause",
+        "a": 221.29,
+        "b": 55.41,
+        "n": 3,
+        "u": "ms",
+        "pairs": [
+          4.082,
+          3.351,
+          3.994
+        ],
+        "raw": [
+          [
+            223.96,
+            196.38,
+            221.29
+          ],
+          [
+            54.87,
+            58.6,
+            55.41
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · fertige Karte",
+        "a": 5025.92,
+        "b": 4875.29,
+        "n": 3,
+        "u": "ms",
+        "pairs": [
+          1.034,
+          1.082,
+          1.01
+        ],
+        "raw": [
+          [
+            5025.92,
+            5274.52,
+            4931.26
+          ],
+          [
+            4862.98,
+            4875.29,
+            4881.17
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · P95 der Pausen",
+        "a": 88.31,
+        "b": 11.1,
+        "n": 3,
+        "u": "ms",
+        "pairs": [
+          7.956,
+          7.057,
+          9.304
+        ],
+        "raw": [
+          [
+            88.31,
+            77.2,
+            103.46
+          ],
+          [
+            11.1,
+            10.94,
+            11.12
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · Speicherspitze",
+        "a": 4108.8,
+        "b": 4179.8,
+        "n": 3,
+        "u": "MB",
+        "pairs": [
+          0.983,
+          0.983,
+          0.983
+        ],
+        "raw": [
+          [
+            4108.8,
+            4112.0,
+            4105.0
+          ],
+          [
+            4179.8,
+            4182.2,
+            4174.7
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · Pausen über 50 ms",
+        "a": 52,
+        "b": 6,
+        "n": 3,
+        "u": "gesamt"
+      }
+    ]
+  },
+  {
+    "name": "XXL · Weiterzoomen",
+    "a": "Raster",
+    "b": "Navigation",
+    "note": "Zoom und Verschiebung im Abstand von 500 ms in beiden Reihenfolgen, 690 × 244 Bildpunkte. Die beiden XXL-Versuche lassen sich nicht miteinander verrechnen.",
+    "rows": [
+      {
+        "t": "Desktop · längste Pause",
+        "a": 5657.65,
+        "b": 42.905,
+        "n": 4,
+        "u": "ms",
+        "pairs": [
+          176.444,
+          125.644,
+          136.696,
+          111.183
+        ],
+        "raw": [
+          [
+            5580.91,
+            5734.39,
+            5491.08,
+            5749.27
+          ],
+          [
+            31.63,
+            45.64,
+            40.17,
+            51.71
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · fertige Karte",
+        "a": 16043.525,
+        "b": 10538.0,
+        "n": 4,
+        "u": "ms",
+        "pairs": [
+          1.284,
+          1.309,
+          1.782,
+          1.978
+        ],
+        "raw": [
+          [
+            14870.6,
+            15145.29,
+            16941.76,
+            17320.11
+          ],
+          [
+            11584.17,
+            11568.95,
+            9507.05,
+            8757.68
+          ]
+        ]
+      },
+      {
+        "t": "Desktop · Pausen über 50 ms",
+        "a": 4,
+        "b": 1,
+        "n": 4,
+        "u": "gesamt"
+      },
+      {
+        "t": "Kartenfenster · längste Pause",
+        "a": 4683.115,
+        "b": 20.21,
+        "n": 4,
+        "u": "ms",
+        "pairs": [
+          211.045,
+          214.344,
+          230.152,
+          283.291
+        ],
+        "raw": [
+          [
+            4313.76,
+            4897.75,
+            4598.44,
+            4767.79
+          ],
+          [
+            20.44,
+            22.85,
+            19.98,
+            16.83
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · fertige Karte",
+        "a": 12513.185,
+        "b": 7803.205,
+        "n": 4,
+        "u": "ms",
+        "pairs": [
+          1.573,
+          1.632,
+          1.587,
+          1.62
+        ],
+        "raw": [
+          [
+            12053.86,
+            12948.38,
+            12318.42,
+            12707.95
+          ],
+          [
+            7661.68,
+            7934.05,
+            7763.47,
+            7842.94
+          ]
+        ]
+      },
+      {
+        "t": "Kartenfenster · Pausen über 50 ms",
+        "a": 4,
+        "b": 0,
+        "n": 4,
+        "u": "gesamt"
+      }
+    ]
+  },
+  {
+    "name": "Verschieben",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "GeoPackage im Kartenfenster. Die Eingabe unterbrach das Zeichnen. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 35.7979,
+        "b": 24.8541,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5616,
+          1.3998
+        ],
+        "p95": [
+          39.2979,
+          26.0759
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 60.5473,
+        "b": 40.75305,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5086,
+          1.4505
+        ],
+        "p95": [
+          69.1741,
+          41.7037
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 84.00155,
+        "b": 50.11465,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.6135,
+          1.7492
+        ],
+        "p95": [
+          100.6169,
+          51.2541
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 44.8798,
+        "b": 36.6733,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.2815,
+          1.2163
+        ],
+        "p95": [
+          50.2118,
+          41.184
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 69.5826,
+        "b": 47.11665,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.4869,
+          1.482
+        ],
+        "p95": [
+          76.3127,
+          48.9538
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 91.6351,
+        "b": 57.6425,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.6183,
+          1.4803
+        ],
+        "p95": [
+          106.043,
+          59.3932
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 58.9589,
+        "b": 37.00385,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.6225,
+          1.5461
+        ],
+        "p95": [
+          71.9163,
+          38.9789
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 85.62975,
+        "b": 57.8788,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.5268,
+          1.4293
+        ],
+        "p95": [
+          87.9208,
+          64.4909
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 109.2289,
+        "b": 70.2282,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.5374,
+          1.571
+        ],
+        "p95": [
+          115.7272,
+          72.6806
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Auswählen",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "GeoPackage im Kartenfenster. Die Eingabe unterbrach das Zeichnen. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 40.03975,
+        "b": 25.0619,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.4936,
+          1.7691
+        ],
+        "p95": [
+          48.1269,
+          28.3127
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 69.4335,
+        "b": 40.4564,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.9547,
+          1.4759
+        ],
+        "p95": [
+          88.4502,
+          43.8896
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 80.4296,
+        "b": 50.88845,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5707,
+          1.4979
+        ],
+        "p95": [
+          104.1721,
+          60.9682
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 45.626,
+        "b": 34.2808,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.4343,
+          1.1987
+        ],
+        "p95": [
+          50.7839,
+          42.9458
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 70.2455,
+        "b": 47.65815,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.4517,
+          1.5362
+        ],
+        "p95": [
+          90.7085,
+          55.3168
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 93.4082,
+        "b": 58.28795,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.587,
+          1.627
+        ],
+        "p95": [
+          118.3935,
+          60.3994
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 58.50505,
+        "b": 39.17815,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.5856,
+          1.3679
+        ],
+        "p95": [
+          66.4034,
+          48.1119
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 86.466,
+        "b": 60.8298,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.37,
+          1.479
+        ],
+        "p95": [
+          88.5281,
+          66.5596
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 118.31335,
+        "b": 70.2799,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.8483,
+          1.6419
+        ],
+        "p95": [
+          149.6939,
+          74.5159
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Rückgängig",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "GeoPackage im Kartenfenster. Die Eingabe unterbrach das Zeichnen. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 35.7223,
+        "b": 25.0694,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5338,
+          1.3538
+        ],
+        "p95": [
+          38.6257,
+          27.4033
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 61.3811,
+        "b": 40.32405,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5321,
+          1.5136
+        ],
+        "p95": [
+          72.8434,
+          42.6439
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 82.1323,
+        "b": 49.77085,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.6105,
+          1.9005
+        ],
+        "p95": [
+          114.654,
+          52.9914
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 44.72745,
+        "b": 35.27815,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.3222,
+          1.2555
+        ],
+        "p95": [
+          52.8981,
+          42.5817
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 69.5353,
+        "b": 47.18965,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.4604,
+          1.4818
+        ],
+        "p95": [
+          72.1722,
+          49.1342
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 90.817,
+        "b": 57.48205,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.5936,
+          1.5159
+        ],
+        "p95": [
+          98.0371,
+          62.7291
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 58.6478,
+        "b": 37.45985,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.5766,
+          1.5545
+        ],
+        "p95": [
+          62.8288,
+          38.7079
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 85.67,
+        "b": 57.34465,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.5183,
+          1.4275
+        ],
+        "p95": [
+          91.0451,
+          65.2486
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 110.04505,
+        "b": 69.6991,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.59,
+          1.5132
+        ],
+        "p95": [
+          146.0481,
+          72.5626
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Neuzeichnen",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "1.440 × 900 logische Pixel, Daten im Arbeitsspeicher. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 26.2333,
+        "b": 18.81775,
+        "n": 36,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.4268,
+          1.3795
+        ],
+        "p95": [
+          29.6487,
+          20.8217
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 46.22995,
+        "b": 31.67365,
+        "n": 36,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.4236,
+          1.5081
+        ],
+        "p95": [
+          51.4741,
+          34.8986
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 53.42185,
+        "b": 35.22585,
+        "n": 36,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.7776,
+          1.3273
+        ],
+        "p95": [
+          65.9917,
+          78.3598
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 31.23795,
+        "b": 23.8042,
+        "n": 36,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.3732,
+          1.2751
+        ],
+        "p95": [
+          40.0959,
+          25.7744
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 44.4384,
+        "b": 34.00885,
+        "n": 36,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.6686,
+          1.101
+        ],
+        "p95": [
+          60.5689,
+          37.2346
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 61.8973,
+        "b": 40.97515,
+        "n": 36,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.7755,
+          1.3005
+        ],
+        "p95": [
+          83.7769,
+          67.1996
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 34.3725,
+        "b": 26.4277,
+        "n": 36,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.2755,
+          1.1838
+        ],
+        "p95": [
+          37.5621,
+          36.8493
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 55.22855,
+        "b": 42.71735,
+        "n": 36,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.4294,
+          1.1298
+        ],
+        "p95": [
+          63.6023,
+          44.7038
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 71.0181,
+        "b": 51.00435,
+        "n": 36,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.7205,
+          1.2547
+        ],
+        "p95": [
+          89.3727,
+          54.4445
+        ]
+      }
+    ]
+  },
+  {
+    "name": "4K",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "3.840 × 2.160 physische Pixel. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 47.08265,
+        "b": 35.44455,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.1359,
+          1.5434
+        ],
+        "p95": [
+          52.3589,
+          44.1027
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 71.1183,
+        "b": 63.12855,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.0251,
+          1.2752
+        ],
+        "p95": [
+          82.8812,
+          70.7612
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 147.2782,
+        "b": 93.1809,
+        "n": 20,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.5892,
+          1.6986
+        ],
+        "p95": [
+          161.5846,
+          99.7055
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 50.7697,
+        "b": 38.50015,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.1965,
+          1.3729
+        ],
+        "p95": [
+          55.3958,
+          47.8348
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 82.361,
+        "b": 66.49565,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.2648,
+          1.2358
+        ],
+        "p95": [
+          90.7344,
+          83.8237
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 152.7373,
+        "b": 91.18485,
+        "n": 20,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.6388,
+          1.7466
+        ],
+        "p95": [
+          172.1077,
+          118.041
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 44.24745,
+        "b": 33.946,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.1572,
+          1.376
+        ],
+        "p95": [
+          54.7575,
+          38.2944
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 78.2288,
+        "b": 59.9602,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.3422,
+          1.3301
+        ],
+        "p95": [
+          85.2145,
+          65.4456
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 148.8427,
+        "b": 84.8599,
+        "n": 20,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.7349,
+          1.7488
+        ],
+        "p95": [
+          168.4107,
+          89.2527
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Beschriftungen",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "Gesamter Renderauftrag mit Beschriftungen. 10.000 Objekte je Ebene. Die Zeit reicht bis zum fertigen Kartenbild. Über alle sechs Gruppen stimmten 1.170 von 1.170 Vergleichsbildern überein.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 199.9818,
+        "b": 78.8876,
+        "n": 14,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          2.784,
+          2.3667
+        ],
+        "p95": [
+          339.6593,
+          110.5534
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 131.4149,
+        "b": 82.3417,
+        "n": 14,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.7283,
+          1.7174
+        ],
+        "p95": [
+          165.4347,
+          128.2285
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 165.0375,
+        "b": 99.11935,
+        "n": 14,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.78,
+          1.612
+        ],
+        "p95": [
+          186.4555,
+          137.8159
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 218.70705,
+        "b": 78.82955,
+        "n": 14,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          2.4614,
+          3.0657
+        ],
+        "p95": [
+          324.8952,
+          103.7085
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 175.41675,
+        "b": 71.1131,
+        "n": 14,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          2.4606,
+          2.7757
+        ],
+        "p95": [
+          272.4759,
+          124.6679
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 169.33865,
+        "b": 102.2452,
+        "n": 14,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.5855,
+          1.8978
+        ],
+        "p95": [
+          238.6378,
+          145.4426
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 211.3496,
+        "b": 93.69425,
+        "n": 14,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          2.5267,
+          1.762
+        ],
+        "p95": [
+          343.3486,
+          183.6577
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 174.5066,
+        "b": 81.80295,
+        "n": 14,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          2.0196,
+          2.2936
+        ],
+        "p95": [
+          272.7528,
+          105.2263
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 184.0721,
+        "b": 113.5599,
+        "n": 14,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.6546,
+          1.6278
+        ],
+        "p95": [
+          215.5197,
+          150.1639
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Vektornavigation",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "Kontrollmessungen mit einfachen Punkten und aufwendigen Markern aus dem Geometriegenerator. Der Gewinn hängt stark von Symbolik und Threadzahl ab. Dieser Pilot wurde später gemessen als das erste Poster.",
+    "rows": [
+      {
+        "t": "Einfach · Verschieben",
+        "a": 20.465,
+        "b": 13.9425,
+        "n": 100,
+        "u": "ms",
+        "pairs": [
+          1.55,
+          1.3532
+        ]
+      },
+      {
+        "t": "Einfach · Zoomen",
+        "a": 20.7195,
+        "b": 13.3255,
+        "n": 100,
+        "u": "ms",
+        "pairs": [
+          1.541,
+          1.5762
+        ]
+      },
+      {
+        "t": "Generiert · Verschieben",
+        "a": 46.111,
+        "b": 35.419,
+        "n": 100,
+        "u": "ms",
+        "pairs": [
+          1.2998,
+          1.2905
+        ]
+      },
+      {
+        "t": "Generiert · Zoomen",
+        "a": 45.135,
+        "b": 32.587,
+        "n": 100,
+        "u": "ms",
+        "pairs": [
+          1.5211,
+          1.2424
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Symbole · Threads",
+    "a": "Original",
+    "b": "HiDPI",
+    "note": "Kontrollmessungen mit einfachen Punkten und aufwendigen Markern aus dem Geometriegenerator. Der Gewinn hängt stark von Symbolik und Threadzahl ab. Dieser Pilot wurde später gemessen als das erste Poster.",
+    "rows": [
+      {
+        "t": "Einfach · 1 Thread",
+        "a": 15.84,
+        "b": 13.2595,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.2259,
+          1.1465
+        ]
+      },
+      {
+        "t": "Einfach · 2 Threads",
+        "a": 14.071,
+        "b": 11.325,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.2386,
+          1.1775
+        ]
+      },
+      {
+        "t": "Einfach · 4 Threads",
+        "a": 12.0525,
+        "b": 8.847,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.3589,
+          1.395
+        ]
+      },
+      {
+        "t": "Einfach · 8 Threads",
+        "a": 12.0155,
+        "b": 8.9065,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.2806,
+          1.4085
+        ]
+      },
+      {
+        "t": "Generiert · 1 Thread",
+        "a": 160.71,
+        "b": 145.655,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.3463,
+          1.0676
+        ]
+      },
+      {
+        "t": "Generiert · 2 Threads",
+        "a": 156.5795,
+        "b": 98.333,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          1.595,
+          1.5965
+        ]
+      },
+      {
+        "t": "Generiert · 4 Threads",
+        "a": 1956.7045,
+        "b": 72.692,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          28.1044,
+          26.5593
+        ]
+      },
+      {
+        "t": "Generiert · 8 Threads",
+        "a": 1886.048,
+        "b": 68.001,
+        "n": 10,
+        "u": "ms",
+        "pairs": [
+          27.7966,
+          27.6147
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Pausen beim Bearbeiten",
+    "a": "HiDPI",
+    "b": "Smooth",
+    "note": "Längste Pause der Ereignisverarbeitung pro Aktion beim Verschieben eines Punktes oder Stützpunkts während des Neuzeichnens. Vier Messpaare mit insgesamt 936 Bildpaaren.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 5.5895,
+        "b": 3.54845,
+        "n": 104,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          2.5717,
+          2.4485,
+          1.161,
+          1.1716
+        ],
+        "p95": [
+          12.7121,
+          6.1908
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 4.49065,
+        "b": 3.1654,
+        "n": 104,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          2.2859,
+          1.7944,
+          1.2913,
+          0.9568
+        ],
+        "p95": [
+          9.489,
+          4.82
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 4.02045,
+        "b": 3.33835,
+        "n": 104,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          1.6215,
+          1.4056,
+          1.3755,
+          1.3682
+        ],
+        "p95": [
+          9.8032,
+          6.9395
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 8.87985,
+        "b": 4.1065,
+        "n": 104,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.9415,
+          1.5309,
+          2.595,
+          2.12
+        ],
+        "p95": [
+          14.6322,
+          7.7347
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 8.87805,
+        "b": 4.09085,
+        "n": 104,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.7575,
+          1.5704,
+          2.7444,
+          3.1326
+        ],
+        "p95": [
+          17.8352,
+          8.7645
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 10.62925,
+        "b": 3.9241,
+        "n": 104,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          2.663,
+          1.4384,
+          2.7708,
+          2.2646
+        ],
+        "p95": [
+          15.6102,
+          6.8249
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 10.88105,
+        "b": 4.01805,
+        "n": 104,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          4.652,
+          2.2576,
+          2.1896,
+          2.2471
+        ],
+        "p95": [
+          26.3656,
+          9.5152
+        ]
+      },
+      {
+        "t": "Linien",
+        "a": 8.44325,
+        "b": 3.91465,
+        "n": 104,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          3.3809,
+          3.4898,
+          2.1931,
+          2.2783
+        ],
+        "p95": [
+          26.823,
+          9.1545
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 10.1227,
+        "b": 3.8414,
+        "n": 104,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          4.0363,
+          2.8682,
+          2.1941,
+          2.3912
+        ],
+        "p95": [
+          38.9169,
+          30.9208
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Pausen bei hoher Auflösung",
+    "a": "Smooth",
+    "b": "Flow",
+    "note": "Längste Qt-Timer-Pause pro Aktion. Der optionale Windows-Pilot aktiviert die Optimierung für einfarbige Hintergründe erst ab 200 %. Bei 125 % und 150 % traten auch längere Pausen auf.",
+    "rows": [
+      {
+        "t": "Punkte",
+        "a": 8.6347,
+        "b": 7.5691,
+        "n": 52,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.2439,
+          1.0764
+        ],
+        "p95": [
+          10.2021,
+          8.8587
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 8.5751,
+        "b": 7.4213,
+        "n": 52,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.1138,
+          1.1594
+        ],
+        "p95": [
+          10.4791,
+          8.9661
+        ]
+      },
+      {
+        "t": "Verschieben",
+        "a": 8.4567,
+        "b": 7.33695,
+        "n": 52,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.0695,
+          1.1861
+        ],
+        "p95": [
+          9.7582,
+          9.3114
+        ]
+      },
+      {
+        "t": "Zoomen",
+        "a": 9.5937,
+        "b": 8.36735,
+        "n": 52,
+        "u": "ms",
+        "s": 200,
+        "pairs": [
+          1.183,
+          1.1334
+        ],
+        "p95": [
+          15.8386,
+          11.6245
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 5.44485,
+        "b": 5.09445,
+        "n": 52,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.0227,
+          1.1335
+        ],
+        "p95": [
+          8.6899,
+          6.7152
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 5.31345,
+        "b": 4.98945,
+        "n": 52,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.1318,
+          1.0412
+        ],
+        "p95": [
+          7.7937,
+          5.4277
+        ]
+      },
+      {
+        "t": "Verschieben",
+        "a": 5.54105,
+        "b": 5.61595,
+        "n": 52,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.0138,
+          0.9858
+        ],
+        "p95": [
+          10.599,
+          7.2466
+        ]
+      },
+      {
+        "t": "Zoomen",
+        "a": 5.05065,
+        "b": 4.93955,
+        "n": 52,
+        "u": "ms",
+        "s": 150,
+        "pairs": [
+          1.0186,
+          1.0139
+        ],
+        "p95": [
+          7.1786,
+          7.2023
+        ]
+      },
+      {
+        "t": "Punkte",
+        "a": 4.7558,
+        "b": 5.32625,
+        "n": 52,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          0.737,
+          1.0777
+        ],
+        "p95": [
+          8.6132,
+          6.6717
+        ]
+      },
+      {
+        "t": "Polygone",
+        "a": 4.145,
+        "b": 4.9684,
+        "n": 52,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          0.7716,
+          0.9072
+        ],
+        "p95": [
+          6.0254,
+          5.8397
+        ]
+      },
+      {
+        "t": "Verschieben",
+        "a": 4.2831,
+        "b": 4.5102,
+        "n": 52,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          0.7253,
+          1.3108
+        ],
+        "p95": [
+          5.6268,
+          5.5159
+        ]
+      },
+      {
+        "t": "Zoomen",
+        "a": 4.1495,
+        "b": 4.3931,
+        "n": 52,
+        "u": "ms",
+        "s": 125,
+        "pairs": [
+          0.9813,
+          0.9967
+        ],
+        "p95": [
+          7.6724,
+          6.5416
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Attributtabelle · Cache",
+    "a": "Smooth",
+    "b": "Flow",
+    "note": "Zeit zum Laden ausgewählter Zeilen aus einem teilweise gefüllten Cache. Je 100 weitere Objekte liegen außerhalb. Die Direktabfrage umgeht die Tabelle. Hohe Faktoren gelten nur für diese Abfrage und sagen wenig über das Öffnen einer ganzen Tabelle aus.",
+    "rows": [
+      {
+        "t": "10.000 ohne Index · 32 Zeilen",
+        "a": 0.92305,
+        "b": 0.1324,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          9.2552,
+          5.9893
+        ],
+        "p95": [
+          1.4042,
+          0.1744
+        ]
+      },
+      {
+        "t": "10.000 ohne Index · 512 Zeilen",
+        "a": 1.1008,
+        "b": 0.526,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          2.6633,
+          1.9744
+        ],
+        "p95": [
+          1.5677,
+          0.7433
+        ]
+      },
+      {
+        "t": "10.000 ohne Index · 32 IDs direkt",
+        "a": 1.27765,
+        "b": 0.07185,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          20.7303,
+          15.2107
+        ],
+        "p95": [
+          1.9189,
+          0.0988
+        ]
+      },
+      {
+        "t": "10.000 ohne Index · eine ID fehlt",
+        "a": 2.8427,
+        "b": 2.17345,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          1.5462,
+          1.2996
+        ],
+        "p95": [
+          3.9122,
+          2.8271
+        ]
+      },
+      {
+        "t": "100.000 ohne Index · 32 Zeilen",
+        "a": 19.95625,
+        "b": 0.09705,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          205.3745,
+          272.8125
+        ],
+        "p95": [
+          22.6668,
+          0.1284
+        ]
+      },
+      {
+        "t": "100.000 ohne Index · 512 Zeilen",
+        "a": 20.4837,
+        "b": 0.5569,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          36.5357,
+          44.7772
+        ],
+        "p95": [
+          23.2221,
+          0.6572
+        ]
+      },
+      {
+        "t": "100.000 ohne Index · 32 IDs direkt",
+        "a": 19.7022,
+        "b": 0.0665,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          296.4121,
+          386.8751
+        ],
+        "p95": [
+          22.4993,
+          0.0797
+        ]
+      },
+      {
+        "t": "100.000 ohne Index · eine ID fehlt",
+        "a": 21.9556,
+        "b": 2.05435,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          10.8348,
+          13.7011
+        ],
+        "p95": [
+          24.5588,
+          2.4591
+        ]
+      },
+      {
+        "t": "10.000 mit Index · 32 Zeilen",
+        "a": 1.1067,
+        "b": 0.1103,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          6.0255,
+          12.6058
+        ],
+        "p95": [
+          1.5587,
+          0.1445
+        ]
+      },
+      {
+        "t": "10.000 mit Index · 512 Zeilen",
+        "a": 1.4059,
+        "b": 0.51285,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          1.5955,
+          3.1284
+        ],
+        "p95": [
+          1.8599,
+          0.6468
+        ]
+      },
+      {
+        "t": "10.000 mit Index · 32 IDs direkt",
+        "a": 1.25185,
+        "b": 0.0687,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          8.9823,
+          23.547
+        ],
+        "p95": [
+          1.9061,
+          0.0882
+        ]
+      },
+      {
+        "t": "10.000 mit Index · eine ID fehlt",
+        "a": 2.84955,
+        "b": 0.88425,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          2.3952,
+          3.8795
+        ],
+        "p95": [
+          4.1352,
+          1.1911
+        ]
+      },
+      {
+        "t": "100.000 mit Index · 32 Zeilen",
+        "a": 19.5461,
+        "b": 0.08005,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          243.6125,
+          226.5566
+        ],
+        "p95": [
+          20.6168,
+          0.1091
+        ]
+      },
+      {
+        "t": "100.000 mit Index · 512 Zeilen",
+        "a": 20.18655,
+        "b": 0.498,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          41.2531,
+          35.3044
+        ],
+        "p95": [
+          21.7567,
+          0.6462
+        ]
+      },
+      {
+        "t": "100.000 mit Index · 32 IDs direkt",
+        "a": 19.3196,
+        "b": 0.05625,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          345.4403,
+          294.0101
+        ],
+        "p95": [
+          21.0985,
+          0.0716
+        ]
+      },
+      {
+        "t": "100.000 mit Index · eine ID fehlt",
+        "a": 39.842,
+        "b": 0.6971,
+        "n": 52,
+        "u": "ms",
+        "pairs": [
+          58.4823,
+          48.6451
+        ],
+        "p95": [
+          42.1704,
+          0.8877
+        ]
+      }
+    ]
+  }
+]</script>
+<script>
+const $=id=>document.getElementById(id);
+const all=JSON.parse($('data').textContent);
+const num=(n,k=2)=>n.toLocaleString('de-DE',{minimumFractionDigits:k,maximumFractionDigits:k});
+const fmt=(n,u)=>u==='gesamt'?String(n):num(n,n<1?3:2)+' '+u;
+const showList=(values,u)=>values.map(n=>fmt(n,u)).join(' / ');
+let expanded=false;
+$('count').textContent=all.reduce((n,g)=>n+g.rows.length,0)+' Vergleiche in '+all.length+' Testgruppen · Windows x64 · Pilotmessungen';
+all.forEach((g,i)=>$('group').add(new Option(g.name,i)));
+for(const o of $('scale').options)if(o.value){o.value=o.text;o.text+=' %'}
+function render(){
+ const i=Number($('group').value), g=all[i];
+ $('scale').disabled=!g.rows[0].s;
+ $('stat').disabled=!g.rows.every(r=>r.p95);
+ if($('stat').disabled)$('stat').value='mid';
+ const p=$('stat').value==='p95';
+ $('index').textContent='Test '+String(i+1).padStart(2,'0')+' / '+all.length+'   ·   '+g.name;
+ $('title').textContent=g.a+' → '+g.b;
+ $('note').textContent=g.note;
+ $('legend').innerHTML='<span><i class="a"></i>'+g.a+'</span><span><i class="b"></i>'+g.b+'</span><span><i class="b warn"></i>Mehr Zeit, Speicher oder Pausen</span><span>Je Zeile gilt eine eigene Skala.</span>';
+ const rows=g.rows.filter(d=>!d.s||!$('scale').value||d.s===Number($('scale').value)).map(d=>({...d,a:p?d.p95[0]:d.a,b:p?d.p95[1]:d.b}));
+ if($('order').value!=='std')rows.sort((a,b)=>(a.b/a.a-b.b/b.a)*($('order').value==='best'?1:-1));
+ $('list').innerHTML=rows.map(d=>{
+  const bar=(n,cls)=>'<span class="bar"><span class="track"><i class="'+cls+'" style="width:'+100*n/Math.max(d.a,d.b)+'%"></i></span>'+fmt(n,d.u)+'</span>';
+  const v=d.b?num(d.a/d.b)+'×':'0 Pausen';
+  let meta='Je Version '+d.n+' '+(d.n===1?'Beobachtung':'Beobachtungen')+' · '+(d.b>d.a?'Zunahme ':'Rückgang ')+num(Math.abs(1-d.b/d.a)*100,1)+' %';
+  if(d.raw)meta+='<br>'+g.a+' · '+showList(d.raw[0],d.u)+'<br>'+g.b+' · '+showList(d.raw[1],d.u);
+  if(d.pairs&&!p)meta+='<br>Faktoren der Messpaare · '+d.pairs.map(f=>num(f)+'×').join(' / ');
+  if(d.p95)meta+='<br>P95 · '+showList(d.p95,d.u);
+  return '<details '+(expanded?'open ':'')+'class="'+(d.b>d.a?'slow':'')+'"><summary><b>'+d.t+'<small>'+(d.s?d.s+' % · ':'')+(p?'P95':d.u==='gesamt'?'Summe':'Median')+'</small></b><span class="bars">'+bar(d.a,'a')+bar(d.b,'b')+'</span><strong>'+v+'</strong></summary><div class="meta">'+meta+'</div></details>';
+ }).join('');
+}
+document.querySelector('form').addEventListener('change',render);
+$('expand').onclick=()=>{expanded=!expanded;$('expand').textContent=expanded?'Details schließen':'Details anzeigen';document.querySelectorAll('details').forEach(t=>t.open=expanded)};
+render();
+</script>
+</html>

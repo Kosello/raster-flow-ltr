@@ -2,7 +2,7 @@
 
 Raster Flow LTR ist ein unabhängiger, experimenteller Fork von [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17). Der Schwerpunkt liegt auf Windows x64 und lokalen Daten. Der Fork ist keine offizielle QGIS-Ausgabe.
 
-[Projektseite](../README.md) · [Bauanleitung und Tests](BUILD.md) · [Messwerte und Grenzen](PERFORMANCE.md) · [Originaldokumentation](../README.upstream.md)
+[Projektseite](../README.md) · [Diagramme und Poster](visuals/README.de.md) · [Bauanleitung und Tests](BUILD.md) · [Messwerte und Grenzen](PERFORMANCE.md) · [Originaldokumentation](../README.upstream.md)
 
 ## Wozu gibt es dieses Repository?
 
@@ -21,6 +21,14 @@ QGIS 3.44.17 dient als feste Vergleichsbasis. Das Repository macht die Änderung
 **Als Nächstes** wollen wir bei kleinen Maßstäben weniger Rasterdaten in voller Auflösung einlesen und danach das Zeichnen dichter Gebäudeebenen untersuchen. Für Detailarbeit und Exporte soll die exakte Darstellung erhalten bleiben. Das sind Entwicklungsziele. Der tatsächliche Nutzen hängt von Projekt und Hardware ab.
 
 **Mit KI weiterentwickelt.** Bei der Weiterentwicklung dieses Forks kam OpenAI Codex zum Einsatz. Die KI unterstützte die Quellcodeanalyse, die Umsetzung der Optimierungen, automatisierte Tests, die Auswertung der Messungen und die Dokumentation. Der Fork fügt QGIS keine KI-Funktion hinzu. Vor dem produktiven Einsatz sollten die Änderungen unabhängig geprüft und mit eigenen Testdaten erprobt werden.
+
+## Messungen auf einen Blick
+
+[![Vergleich mit QGIS 3.44.17 für Raster, Bearbeitung und Beschriftung](visuals/overview.de.svg)](visuals/README.de.md)
+
+[Alle Diagramme und beide Poster](visuals/README.de.md) · [123 Vergleiche als CSV](visuals/measurements.csv)
+
+Die Balken zeigen frühere Windows-Piloten im Vergleich zum Original. Beim ersten großen Ausschnitt aus zwölf GeoTIFFs war der Raster-Pilot 4,72× so schnell, beim erneuten Aufruf 1,35×. Die Testgruppen haben unterschiedliche Ausgangsbedingungen.
 
 ## Was ist enthalten?
 

@@ -2,6 +2,10 @@
 
 [Project](../README.md) · [Deutsch](README.de.md) · [Build and test](BUILD.md)
 
+[![Desktop and canvas gaps during rapid navigation](visuals/preview.en.svg)](visuals/README.md)
+
+[All 14 test groups and posters](visuals/README.md) · [CSV](visuals/measurements.csv)
+
 ## What was measured
 
 The main comparison isolates the change to intermediate images during a fast sequence of zooms and pans. “Navigation” was the preceding local pilot, already including the local TIFF and cancellation changes. “Preview” was the subsequent pilot used as the source for this branch. These labels identify local builds, not official QGIS releases.

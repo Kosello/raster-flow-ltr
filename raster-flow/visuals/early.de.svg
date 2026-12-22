@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="804" viewBox="0 0 1000 804" font-family="Arial, Helvetica, sans-serif" role="img"><title>Das erste Tempo-Diagramm</title><desc>Frühe Piloten   ·   Weiße Marke = QGIS-Original mit 1×   ·   Obere Skala bis 2×</desc>
+<rect x="0" y="0" width="1000" height="804" rx="18" fill="#07392f"/>
+<g fill="none" stroke="#286354" stroke-width="1.4">
+<path d="M 660 0 q -10 36 80 26 T 1000 58"/>
+<path d="M 677 0 q -10 38 80 30 T 1000 62"/>
+<path d="M 694 0 q -10 40 80 34 T 1000 66"/>
+<path d="M 711 0 q -10 42 80 38 T 1000 70"/>
+<path d="M 728 0 q -10 44 80 42 T 1000 74"/>
+<path d="M 745 0 q -10 46 80 46 T 1000 78"/>
+<path d="M 762 0 q -10 48 80 50 T 1000 82"/>
+<path d="M 779 0 q -10 50 80 54 T 1000 86"/>
+<path d="M 796 0 q -10 52 80 58 T 1000 90"/>
+<path d="M 813 0 q -10 54 80 62 T 1000 94"/>
+<path d="M 830 0 q -10 56 80 66 T 1000 98"/>
+<path d="M 847 0 q -10 58 80 70 T 1000 102"/>
+<path d="M 864 0 q -10 60 80 74 T 1000 106"/>
+</g>
+<text x="40" y="42" text-anchor="start" font-size="18" fill="#c4f46d" font-weight="700">RASTER FLOW LTR    /    QGIS 3.44.17</text>
+<text x="40" y="91" text-anchor="start" font-size="37" fill="#f7f8ee" font-weight="700">Das erste Tempo-Diagramm</text>
+<text x="40" y="126" text-anchor="start" font-size="20" fill="#adcac0" font-weight="400">Frühe Piloten   ·   Weiße Marke = QGIS-Original mit 1×   ·   Obere Skala bis 2×</text>
+<text x="40" y="182" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Projekt öffnen · 400 Ebenen, QGS</text>
+<rect x="414" y="166" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="166" width="382.42" height="18" rx="4" fill="#c4f46d"/>
+<rect x="617.5" y="159" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="184" text-anchor="end" font-size="31" fill="#c4f46d" font-weight="700">1,87×</text>
+<text x="40" y="243" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Projekt öffnen · 100 Ebenen, QGZ</text>
+<rect x="414" y="227" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="227" width="380.37" height="18" rx="4" fill="#c4f46d"/>
+<rect x="617.5" y="220" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="245" text-anchor="end" font-size="31" fill="#c4f46d" font-weight="700">1,86×</text>
+<text x="40" y="304" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Zoomen · 12 Vektorebenen</text>
+<rect x="414" y="288" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="288" width="366.06" height="18" rx="4" fill="#c4f46d"/>
+<rect x="617.5" y="281" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="306" text-anchor="end" font-size="31" fill="#c4f46d" font-weight="700">1,79×</text>
+<text x="40" y="365" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Verschieben · 12 Vektorebenen</text>
+<rect x="414" y="349" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="349" width="337.42" height="18" rx="4" fill="#c4f46d"/>
+<rect x="617.5" y="342" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="367" text-anchor="end" font-size="31" fill="#c4f46d" font-weight="700">1,65×</text>
+<text x="40" y="426" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Ebenen umschalten · Cache</text>
+<rect x="414" y="410" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="410" width="210.64" height="18" rx="4" fill="#c4f46d"/>
+<rect x="617.5" y="403" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="428" text-anchor="end" font-size="31" fill="#c4f46d" font-weight="700">1,03×</text>
+<text x="40" y="484" text-anchor="start" font-size="19" fill="#83ecd2" font-weight="700">Spezialfälle   /   Skala bis 45×</text>
+<text x="40" y="533" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Treffer zählen · Duplikate</text>
+<rect x="414" y="517" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="517" width="388.1" height="18" rx="4" fill="#83ecd2"/>
+<rect x="422.09" y="510" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="535" text-anchor="end" font-size="31" fill="#83ecd2" font-weight="700">42,7×</text>
+<text x="40" y="594" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Komplexe Symbole · 4 Threads</text>
+<rect x="414" y="578" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="578" width="266.3" height="18" rx="4" fill="#83ecd2"/>
+<rect x="422.09" y="571" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="596" text-anchor="end" font-size="31" fill="#83ecd2" font-weight="700">29,3×</text>
+<text x="40" y="655" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Nur Punkte indiziert</text>
+<rect x="414" y="639" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="639" width="69.98" height="18" rx="4" fill="#83ecd2"/>
+<rect x="422.09" y="632" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="657" text-anchor="end" font-size="31" fill="#83ecd2" font-weight="700">7,7×</text>
+<text x="40" y="716" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="600">Nur Polygone indiziert</text>
+<rect x="414" y="700" width="409" height="18" rx="4" fill="#275748"/>
+<rect x="414" y="700" width="65.44" height="18" rx="4" fill="#83ecd2"/>
+<rect x="422.09" y="693" width="2" height="32" rx="0" fill="#f7f8ee"/>
+<text x="954" y="718" text-anchor="end" font-size="31" fill="#83ecd2" font-weight="700">7,2×</text>
+<text x="40" y="778" text-anchor="start" font-size="18" fill="#adcac0" font-weight="400">Lokale Pilotmessungen   ·   Die Spezialfälle gelten nur für die genannten Aufgaben.</text>
+</svg>

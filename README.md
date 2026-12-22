@@ -2,7 +2,7 @@
 
 **An independent performance fork of [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17).** Development and testing have focused on Windows x64, Qt 5.15.13 and local files.
 
-[Deutsch](raster-flow/README.de.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
+[Deutsch](raster-flow/README.de.md) · [Charts and posters](raster-flow/visuals/README.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
 
 ## Why this repository exists
 
@@ -23,6 +23,14 @@ This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing chang
 **AI-assisted development.** This fork was developed with the help of OpenAI Codex. It contributed to code analysis, implementation, automated tests, benchmark evaluation and documentation. These changes do not integrate an AI model or service into QGIS. Please review and test the code before production use.
 
 > **Experimental source release.** This is an independent fork maintained by [Kosello](https://github.com/Kosello). This project is unaffiliated with QGIS.org. Use a separate profile and copies of projects while testing. The version number identifies the upstream base. Fixes from later QGIS releases are not automatically included.
+
+## Performance at a glance
+
+[![Raster and HiDPI pilots compared with QGIS 3.44.17 on six workloads](raster-flow/visuals/overview.en.svg)](raster-flow/visuals/README.md)
+
+[All charts and both posters](raster-flow/visuals/README.md) · [123 comparisons as CSV](raster-flow/visuals/measurements.csv)
+
+These historical Windows pilots were measured against stock QGIS. The Raster pilot reached 4.72× on the first large view of twelve GeoTIFFs and 1.35× on a repeat. The benefit varies with the task and cache state.
 
 ## What changes during navigation?
 
