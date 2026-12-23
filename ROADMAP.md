@@ -1,12 +1,12 @@
-# Raster Flow LTR · Roadmap
+# GlideGIS · Roadmap
 
-[Project](README.md) · [Deutsch](raster-flow/ROADMAP.de.md) · [Charts and posters](raster-flow/visuals/README.md) · [Performance notes](raster-flow/PERFORMANCE.md) · [Build and tests](raster-flow/BUILD.md)
+[Project](README.md) · [Deutsch](glidegis/ROADMAP.de.md) · [Charts and posters](glidegis/visuals/README.md) · [Performance notes](glidegis/PERFORMANCE.md) · [Build and tests](glidegis/BUILD.md)
 
 **The map should respond to the next input while it is still drawing.** We focus on repeated zooms, pans and edits in large projects. We prioritize delays that users encounter often and can reproduce. Measurements determine the order of work. Application startup and small isolated gains can wait.
 
 ## What comes next
 
-**Investigate outstanding tests alongside performance work.** The [Windows rebuild](raster-flow/BUILD.md#validation-scope) of QGIS Desktop 3.44.17 succeeded. Of 165 selected CTest entries, 132 passed and 33 failed. We will compare failures with an unmodified build under the same conditions to separate environment issues from regressions in the fork. Crashes and unexplained output differences need to be resolved before release.
+**Investigate outstanding tests alongside performance work.** The [Windows rebuild](glidegis/BUILD.md#validation-scope) of QGIS Desktop 3.44.17 succeeded. Of 165 selected CTest entries, 132 passed and 33 failed. We will compare failures with an unmodified build under the same conditions to separate environment issues from regressions in the fork. Crashes and unexplained output differences need to be resolved before release.
 
 ### 1. Large imagery at small map scales
 
@@ -17,7 +17,7 @@ When navigating across twelve overlapping GeoTIFFs totaling 10.81 GB, the first 
 | Median wait after the last pan | 4.31 s | 1.40 s |
 | Median of the longest UI gap per run | 51 ms | 115 ms |
 
-The experiment also used the overview for the final image. At least one color channel differed in 18.28% of pixels. **This experiment is excluded from the fork.** The experiment leaves the time to an exact final render unknown. [Test setup and limitations](raster-flow/PERFORMANCE.md#separate-experiment-and-open-work)
+The experiment also used the overview for the final image. At least one color channel differed in 18.28% of pixels. **This experiment is excluded from the fork.** The experiment leaves the time to an exact final render unknown. [Test setup and limitations](glidegis/PERFORMANCE.md#separate-experiment-and-open-work)
 
 **Acceptance requires** an earlier useful preview, no increase in UI stalls when the exact image replaces it, and matching results for detailed views, analysis and exports.
 
@@ -35,7 +35,7 @@ A separate test of 13 vector layers took a median of 1.14 s. Omitting 129,560 re
 
 | Phase | Evidence so far | Next check |
 | --- | --- | --- |
-| 1 · Baseline | [123 comparisons across 14 groups](raster-flow/visuals/README.md) document earlier Windows pilots. | Compare the current rebuild with stock using the same projects. |
+| 1 · Baseline | [123 comparisons across 14 groups](glidegis/visuals/README.md) document earlier Windows pilots. | Compare the current rebuild with stock using the same projects. |
 | 2 · Build and correctness | Desktop, PyQGIS and Processing built. The desktop opened, zoomed and panned the 25-layer XXL project. | Classify the 33 outstanding CTest entries and rerun affected tests. |
 | 3 · Joins | Changed match counting and index selection. 254 local checks passed. | Test full output and cancellation at scale. Report index creation time separately. |
 | 4 · Map rendering | Changes to previews, raster reads, editing and labels are in the fork. 56 image comparisons and 24 cancellation checks passed. | Test raster previews and dense buildings as described above. |
@@ -56,4 +56,4 @@ A separate test of 13 vector layers took a median of 1.14 s. Omitting 129,560 re
 
 **GPU and OpenCL** are research topics. If computation dominates, compare hillshade, slope and aspect on CPU and GPU first. Include initialization, data transfer, NoData handling and fallback without a GPU. The benefit for ordinary 2D maps remains unproven.
 
-**Maintenance and distribution** include a distinct application name and icon with clear credit to QGIS. When moving to a newer QGIS LTR, retest each change and retire changes already covered upstream or no longer beneficial.
+**Maintenance and distribution.** GlideGIS now has its own [Windows icon](src/app/glidegis.ico), [startup screen](images/splash/glidegis.png) and desktop name. The welcome page and About dialog identify the QGIS base. When moving to a newer QGIS LTR, retest each change and retire changes already covered upstream or no longer beneficial.

@@ -1,4 +1,4 @@
-// Raster Flow LTR: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
+// GlideGIS: modified 2026-12-22 for the QGIS 3.44.17 performance fork.
 /***************************************************************************
   qgsgdalprovider.cpp  -  QGIS Data provider for
                            GDAL rasters

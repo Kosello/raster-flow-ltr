@@ -2137,7 +2137,7 @@ set(QGIS_CORE_HDRS
 )
 
 set(QGIS_CORE_PRIVATE_HDRS
-  # Raster Flow LTR, 2026-12-22: register private rendering and TIFF helpers.
+  # GlideGIS, 2026-12-22: register private rendering and TIFF helpers.
   labeling/qgslabelrectangle_p.h
   labeling/qgslabelrendercache_p.h
   maprenderer/qgseditimagerevision_p.h

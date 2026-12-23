@@ -803,7 +803,7 @@ QString QgsApplication::activeThemePath()
 
 QString QgsApplication::appIconPath()
 {
-  return iconsPath() + QStringLiteral( "qgis-icon-60x60.png" );
+  return iconsPath() + QStringLiteral( "glidegis-60.png" );
 }
 
 int QgsApplication::maxThreads()

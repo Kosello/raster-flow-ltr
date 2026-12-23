@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="562" viewBox="0 0 1000 562" font-family="Arial, Helvetica, sans-serif" role="img"><title>Schnell zoomen und verschieben</title><desc>Navigation → Vorschau   ·   25 Ebenen   ·   12 GeoTIFFs   ·   10,81 GB</desc>
+<rect x="0" y="0" width="1000" height="562" rx="18" fill="#07392f"/>
+<g fill="none" stroke="#286354" stroke-width="1.4">
+<path d="M 660 0 q -10 36 80 26 T 1000 58"/>
+<path d="M 677 0 q -10 38 80 30 T 1000 62"/>
+<path d="M 694 0 q -10 40 80 34 T 1000 66"/>
+<path d="M 711 0 q -10 42 80 38 T 1000 70"/>
+<path d="M 728 0 q -10 44 80 42 T 1000 74"/>
+<path d="M 745 0 q -10 46 80 46 T 1000 78"/>
+<path d="M 762 0 q -10 48 80 50 T 1000 82"/>
+<path d="M 779 0 q -10 50 80 54 T 1000 86"/>
+<path d="M 796 0 q -10 52 80 58 T 1000 90"/>
+<path d="M 813 0 q -10 54 80 62 T 1000 94"/>
+<path d="M 830 0 q -10 56 80 66 T 1000 98"/>
+<path d="M 847 0 q -10 58 80 70 T 1000 102"/>
+<path d="M 864 0 q -10 60 80 74 T 1000 106"/>
+</g>
+<text x="40" y="42" text-anchor="start" font-size="18" fill="#c4f46d" font-weight="700">GlideGIS    /    QGIS 3.44.17</text>
+<text x="40" y="91" text-anchor="start" font-size="37" fill="#f7f8ee" font-weight="700">Schnell zoomen und verschieben</text>
+<text x="40" y="126" text-anchor="start" font-size="20" fill="#adcac0" font-weight="400">Navigation → Vorschau   ·   25 Ebenen   ·   12 GeoTIFFs   ·   10,81 GB</text>
+<text x="40" y="176" text-anchor="start" font-size="26" fill="#c4f46d" font-weight="700">Desktop</text>
+<text x="40" y="216" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Längste Pause</text>
+<text x="464" y="216" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">2,82×</text>
+<rect x="40" y="228" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="40" y="244" width="150.13" height="14" rx="2" fill="#c4f46d"/>
+<text x="40" y="306" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Karte fertig</text>
+<text x="464" y="306" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">1,08×</text>
+<rect x="40" y="318" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="40" y="334" width="391.62" height="14" rx="2" fill="#c4f46d"/>
+<text x="40" y="396" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Pausen über 50 ms</text>
+<text x="464" y="396" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">6,60×</text>
+<rect x="40" y="408" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="40" y="424" width="64.24" height="14" rx="2" fill="#c4f46d"/>
+<text x="517" y="176" text-anchor="start" font-size="26" fill="#c4f46d" font-weight="700">Kartenfenster</text>
+<text x="517" y="216" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Längste Pause</text>
+<text x="941" y="216" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">3,99×</text>
+<rect x="517" y="228" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="517" y="244" width="106.17" height="14" rx="2" fill="#c4f46d"/>
+<text x="517" y="306" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Karte fertig</text>
+<text x="941" y="306" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">1,03×</text>
+<rect x="517" y="318" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="517" y="334" width="411.29" height="14" rx="2" fill="#c4f46d"/>
+<text x="517" y="396" text-anchor="start" font-size="21" fill="#f7f8ee" font-weight="400">Pausen über 50 ms</text>
+<text x="941" y="396" text-anchor="end" font-size="27" fill="#83ecd2" font-weight="700">8,67×</text>
+<rect x="517" y="408" width="424" height="9" rx="2" fill="#94b6ae"/>
+<rect x="517" y="424" width="48.92" height="14" rx="2" fill="#c4f46d"/>
+<text x="40" y="485" text-anchor="start" font-size="19" fill="#f7f8ee" font-weight="400">Grau = Navigation   ·   Grün = Vorschau   ·   Je Zeile gilt eine eigene Skala.</text>
+<text x="40" y="536" text-anchor="start" font-size="18" fill="#adcac0" font-weight="400">2 Desktop- und 3 Fensterläufe je Version   ·   Median der Zeiten, Summe der Pausen   ·   Kürzer ist besser</text>
+</svg>

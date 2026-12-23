@@ -17610,6 +17610,10 @@ Umschalt+Klick um einen vorhandenen inneren Ring zu füllen.</translation>
         <source>Database Query History</source>
         <translation>Datenbankabfrageprotokoll</translation>
     </message>
+    <message>
+        <source>Exit GlideGIS</source>
+        <translation>GlideGIS beenden</translation>
+    </message>
 </context>
 <context>
     <name>ManageConnectionsDialog</name>
@@ -61813,6 +61817,22 @@ Bitte abbrechen und noch einmal versuchen.</translation>
         <source>Messages</source>
         <translation>Meldungen</translation>
     </message>
+    <message>
+        <source>GlideGIS Ready!</source>
+        <translation>GlideGIS ist bereit!</translation>
+    </message>
+    <message>
+        <source>Exit GlideGIS</source>
+        <translation>GlideGIS beenden</translation>
+    </message>
+    <message>
+        <source>Do you really want to quit GlideGIS?</source>
+        <translation>GlideGIS wirklich beenden?</translation>
+    </message>
+    <message>
+        <source>About GlideGIS</source>
+        <translation>Über GlideGIS</translation>
+    </message>
 </context>
 <context>
     <name>QgisAppInterface</name>
@@ -62980,6 +63000,22 @@ Bitte abbrechen und noch einmal versuchen.</translation>
         <location filename="../src/ui/qgsabout.ui"/>
         <source>Copy to Clipboard</source>
         <translation>In die Zwischenablage kopieren</translation>
+    </message>
+    <message>
+        <source>Independent desktop fork based on QGIS %1</source>
+        <translation>Unabhängige Desktop-Version auf Basis von QGIS %1</translation>
+    </message>
+    <message>
+        <source>About GlideGIS</source>
+        <translation>Über GlideGIS</translation>
+    </message>
+    <message>
+        <source>GlideGIS is based on QGIS and distributed under the GNU General Public License.</source>
+        <translation>GlideGIS basiert auf QGIS und wird unter der GNU General Public License veröffentlicht.</translation>
+    </message>
+    <message>
+        <source>Version</source>
+        <translation>Version</translation>
     </message>
 </context>
 <context>
@@ -98900,6 +98936,10 @@ Diese Feld ist eine Geometriespalte, dessen Löschen die Tabelle für QGIS unbra
         <location filename="../src/ui/qgsfirstrundialog.ui"/>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;You are running a dev version. We would love your feedback and testing!&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Es wird eine Entwicklungsversion verwendet.  Wir würden uns über Rückmeldungen und Testen freuen.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Welcome to GlideGIS</source>
+        <translation>Willkommen bei GlideGIS</translation>
     </message>
 </context>
 <context>
@@ -172150,6 +172190,10 @@ Antwort war:
         <location filename="../src/app/qgswelcomepage.cpp" line="483"/>
         <source>Yes, including pinned projects</source>
         <translation>Ja, angepinnte Projeke einschließen</translation>
+    </message>
+    <message>
+        <source>Based on QGIS %1</source>
+        <translation>Auf Basis von QGIS %1</translation>
     </message>
 </context>
 <context>

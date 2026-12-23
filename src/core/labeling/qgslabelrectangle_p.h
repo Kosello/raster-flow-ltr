@@ -1,4 +1,4 @@
-// Raster Flow LTR: added 2026-12-22 for QGIS 3.44.17.
+// GlideGIS: added 2026-12-22 for QGIS 3.44.17.
 /***************************************************************************
   Recognition of simple rectangular label obstacles and map boundaries.
   This program is free software, licensed under the GNU GPL v2 or later.

@@ -1,4 +1,4 @@
-// Raster Flow LTR: added 2026-12-22 for QGIS 3.44.17.
+// GlideGIS: added 2026-12-22 for QGIS 3.44.17.
 /***************************************************************************
   Internal dispatch for isolated parallel layer targets.
   This program is free software, licensed under the GNU GPL v2 or later.

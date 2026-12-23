@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="438" viewBox="0 0 1000 438" font-family="Arial, Helvetica, sans-serif" role="img"><title>Pauses during edits</title><desc>Longest pause per action   ·   HiDPI = 1×   ·   Smooth pilot</desc>
+<rect x="0" y="0" width="1000" height="438" rx="18" fill="#07392f"/>
+<g fill="none" stroke="#286354" stroke-width="1.4">
+<path d="M 660 0 q -10 36 80 26 T 1000 58"/>
+<path d="M 677 0 q -10 38 80 30 T 1000 62"/>
+<path d="M 694 0 q -10 40 80 34 T 1000 66"/>
+<path d="M 711 0 q -10 42 80 38 T 1000 70"/>
+<path d="M 728 0 q -10 44 80 42 T 1000 74"/>
+<path d="M 745 0 q -10 46 80 46 T 1000 78"/>
+<path d="M 762 0 q -10 48 80 50 T 1000 82"/>
+<path d="M 779 0 q -10 50 80 54 T 1000 86"/>
+<path d="M 796 0 q -10 52 80 58 T 1000 90"/>
+<path d="M 813 0 q -10 54 80 62 T 1000 94"/>
+<path d="M 830 0 q -10 56 80 66 T 1000 98"/>
+<path d="M 847 0 q -10 58 80 70 T 1000 102"/>
+<path d="M 864 0 q -10 60 80 74 T 1000 106"/>
+</g>
+<text x="40" y="42" text-anchor="start" font-size="18" fill="#c4f46d" font-weight="700">GlideGIS    /    QGIS 3.44.17</text>
+<text x="40" y="91" text-anchor="start" font-size="37" fill="#f7f8ee" font-weight="700">Pauses during edits</text>
+<text x="40" y="126" text-anchor="start" font-size="20" fill="#adcac0" font-weight="400">Longest pause per action   ·   HiDPI = 1×   ·   Smooth pilot</text>
+<text x="40" y="169" text-anchor="start" font-size="23" fill="#c4f46d" font-weight="700">Move</text>
+<text x="334" y="169" text-anchor="middle" font-size="21" fill="#f7f8ee" font-weight="700">125 %</text>
+<text x="40" y="217" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="400">Points</text>
+<rect x="215" y="185" width="238" height="49" rx="5" fill="#80dac1"/>
+<text x="334" y="218" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">1.58×</text>
+<text x="40" y="273" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="400">Lines</text>
+<rect x="215" y="241" width="238" height="49" rx="5" fill="#327862"/>
+<text x="334" y="274" text-anchor="middle" font-size="26" fill="#f7f8ee" font-weight="700">1.42×</text>
+<text x="40" y="329" text-anchor="start" font-size="22" fill="#f7f8ee" font-weight="400">Polygons</text>
+<rect x="215" y="297" width="238" height="49" rx="5" fill="#24584d"/>
+<text x="334" y="330" text-anchor="middle" font-size="26" fill="#f7f8ee" font-weight="700">1.20×</text>
+<text x="581" y="169" text-anchor="middle" font-size="21" fill="#f7f8ee" font-weight="700">150 %</text>
+<rect x="462" y="185" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="581" y="218" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.16×</text>
+<rect x="462" y="241" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="581" y="274" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.17×</text>
+<rect x="462" y="297" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="581" y="330" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.71×</text>
+<text x="828" y="169" text-anchor="middle" font-size="21" fill="#f7f8ee" font-weight="700">200 %</text>
+<rect x="709" y="185" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="828" y="218" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.71×</text>
+<rect x="709" y="241" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="828" y="274" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.16×</text>
+<rect x="709" y="297" width="238" height="49" rx="5" fill="#c4f46d"/>
+<text x="828" y="330" text-anchor="middle" font-size="26" fill="#07392f" font-weight="700">2.64×</text>
+<text x="40" y="412" text-anchor="start" font-size="18" fill="#adcac0" font-weight="400">Median per variant   ·   2× means half the wait   ·   Synthetic data</text>
+</svg>

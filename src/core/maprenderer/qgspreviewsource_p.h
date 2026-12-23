@@ -1,4 +1,4 @@
-// Raster Flow LTR: added 2026-12-22 for QGIS 3.44.17.
+// GlideGIS: added 2026-12-22 for QGIS 3.44.17.
 /***************************************************************************
   qgspreviewsource_p.h
   Immutable inputs to the QGIS canvas fallback transform.

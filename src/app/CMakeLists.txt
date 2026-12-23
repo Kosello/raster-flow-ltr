@@ -701,6 +701,12 @@ if (WITH_PDAL)
   target_link_libraries(qgis_app ${PDAL_LIBRARIES})
 endif()
 
+if(WIN32)
+  # Keep the upstream CMake target and library names for plugins and tests.
+  set_target_properties(${QGIS_APP_NAME} PROPERTIES OUTPUT_NAME "GlideGIS")
+  install(FILES glidegis.ico DESTINATION icons)
+endif()
+
 if(MSVC)
   install(FILES qgis.ico qgis-mime.ico qgis-qgs.ico qgis-qlr.ico qgis-qml.ico qgis-qpt.ico DESTINATION icons)
 endif()

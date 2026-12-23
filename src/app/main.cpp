@@ -117,7 +117,7 @@ typedef SInt32 SRefCon;
  */
 void version()
 {
-  const QString msg = QStringLiteral( "QGIS %1 '%2' (%3)\n" ).arg( VERSION ).arg( RELEASE_NAME ).arg( QGSVERSION );
+  const QString msg = QStringLiteral( "GlideGIS based on QGIS %1 '%2' (%3)\n" ).arg( VERSION ).arg( RELEASE_NAME ).arg( QGSVERSION );
   std::cout << msg.toStdString();
 }
 
@@ -949,6 +949,10 @@ int main( int argc, char *argv[] )
   QCoreApplication::setOrganizationName( QgsApplication::QGIS_ORGANIZATION_NAME );
   QCoreApplication::setOrganizationDomain( QgsApplication::QGIS_ORGANIZATION_DOMAIN );
   QCoreApplication::setApplicationName( QgsApplication::QGIS_APPLICATION_NAME );
+  // Keep the QGIS settings namespace and use the fork name for the desktop UI.
+  QGuiApplication::setApplicationDisplayName( QStringLiteral( "GlideGIS" ) );
+  if ( qEnvironmentVariableIsEmpty( "QGIS_APPLICATION_FULL_NAME" ) )
+    qputenv( "QGIS_APPLICATION_FULL_NAME", "GlideGIS" );
   QCoreApplication::setAttribute( Qt::AA_DontShowIconsInMenus, false );
 
   // this is implicit in Qt 6 now
@@ -1326,11 +1330,11 @@ int main( int argc, char *argv[] )
   // Set hidpi icons; use SVG icons, as PNGs will be relatively too small
   QCoreApplication::setAttribute( Qt::AA_UseHighDpiPixmaps );
 
-  // Set 1024x1024 icon for dock, app switcher, etc., rendering
-  myApp.setWindowIcon( QIcon( QgsApplication::iconsPath() + QStringLiteral( "qgis-icon-macos.png" ) ) );
-#else
-  QgsApplication::setWindowIcon( QIcon( QgsApplication::appIconPath() ) );
 #endif
+  QIcon desktopIcon( QStringLiteral( ":/images/icons/glidegis-1024.png" ) );
+  desktopIcon.addFile( QStringLiteral( ":/images/icons/glidegis-60.png" ) );
+  desktopIcon.addFile( QStringLiteral( ":/images/icons/glidegis-16.png" ) );
+  QgsApplication::setWindowIcon( desktopIcon );
 
   // TODO: use QgsSettings
   QSettings *customizationsettings = nullptr;

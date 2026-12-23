@@ -19,6 +19,7 @@
 #include "qgisapp.h"
 #include "qgsversioninfo.h"
 #include "qgsapplication.h"
+#include "glidegisbrand.h"
 #include "qgsfocuskeeper.h"
 #include "qgssettings.h"
 #include "qgsgui.h"
@@ -55,6 +56,17 @@ QgsWelcomePage::QgsWelcomePage( bool skipVersionCheck, QWidget *parent )
   QVBoxLayout *mainLayout = new QVBoxLayout;
   mainLayout->setContentsMargins( 0, 0, 0, 0 );
   setLayout( mainLayout );
+
+  auto *wordmark = new QLabel( this );
+  wordmark->setObjectName( QStringLiteral( "glidegisWordmark" ) );
+  GlideGisBrand::setWordmark( wordmark, 166 );
+  auto *header = new QHBoxLayout();
+  header->setContentsMargins( 12, 8, 12, 4 );
+  header->addWidget( wordmark );
+  header->addStretch();
+  auto *baseVersion = new QLabel( tr( "Based on QGIS %1" ).arg( Qgis::version() ), this );
+  header->addWidget( baseVersion );
+  mainLayout->addLayout( header );
 
   mSplitter = new QSplitter( Qt::Horizontal );
   mainLayout->addWidget( mSplitter, 1 );

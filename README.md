@@ -1,12 +1,19 @@
-# Raster Flow LTR
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/icons/glidegis-wordmark-light.svg">
+  <img src="images/icons/glidegis-wordmark.svg" width="410" alt="GlideGIS">
+</picture>
 
 **An independent performance fork of [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17).** Development and testing have focused on Windows x64, Qt 5.15.13 and local files.
 
-[Deutsch](raster-flow/README.de.md) · [Roadmap](ROADMAP.md) · [Charts and posters](raster-flow/visuals/README.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
+[Deutsch](glidegis/README.de.md) · [Roadmap](ROADMAP.md) · [Charts and posters](glidegis/visuals/README.md) · [Build and test](glidegis/BUILD.md) · [Measurements and limitations](glidegis/PERFORMANCE.md) · [Upstream README](README.upstream.md)
+
+## GlideGIS Desktop
+
+The Windows desktop is called <code>GlideGIS.exe</code>. The [portable launcher](glidegis/windows/Start%20GlideGIS.cmd) keeps its profile beside the application. See the [startup screen](images/splash/glidegis.png) and [Windows build instructions](glidegis/BUILD.md#windows-desktop).
 
 ## Why this repository exists
 
-Raster Flow LTR is for people who edit and inspect large maps all day. Imagine checking a building footprint against several overlapping aerial images. You zoom in, drag the map again before it finishes drawing, move a vertex and undo the edit. The goal is to keep each of those actions responsive, even when reading the imagery and drawing thousands of features takes seconds.
+GlideGIS is for people who edit and inspect large maps all day. Imagine checking a building footprint against several overlapping aerial images. You zoom in, drag the map again before it finishes drawing, move a vertex and undo the edit. The goal is to keep each of those actions responsive, even when reading the imagery and drawing thousands of features takes seconds.
 
 This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing changes to the renderer and data providers. It gives developers a place to reproduce a slowdown, compare implementations on the same project and inspect exactly what changed. The priority is reducing repeated waits during work. Application startup and small wins on isolated benchmarks come later.
 
@@ -16,7 +23,7 @@ This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing chang
 | Edit dense points, lines or buildings over imagery | Avoid redrawing unaffected layers while keeping selections, labels and edits current | Compare rendered images before and after edits, undo, scale changes and cancellation |
 | Process large tables or spatial joins | Reduce unnecessary reads and repeated comparisons | Compare feature counts, matched and unmatched records, attributes and geometry |
 
-**A faster result must still be correct.** We compare final images and data with the reference, track peak memory and repeat runs in alternating order. A shorter render time can hide a longer UI freeze. The [raster overview experiment](raster-flow/PERFORMANCE.md#separate-experiment-and-open-work) shows why we report both. Compatibility with standard QGIS projects and data formats is a design goal. This repository does not introduce a separate project format.
+**A faster result must still be correct.** We compare final images and data with the reference, track peak memory and repeat runs in alternating order. A shorter render time can hide a longer UI freeze. The [raster overview experiment](glidegis/PERFORMANCE.md#separate-experiment-and-open-work) shows why we report both. Compatibility with standard QGIS projects and data formats is a design goal. This repository does not introduce a separate project format.
 
 **[Next on the roadmap](ROADMAP.md)** are faster raster previews when zoomed out and profiling dense building polygons. Detailed views and exports must stay accurate.
 
@@ -26,9 +33,9 @@ This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing chang
 
 ## Performance at a glance
 
-[![Raster and HiDPI pilots compared with QGIS 3.44.17 on six workloads](raster-flow/visuals/overview.en.svg)](raster-flow/visuals/README.md)
+[![Raster and HiDPI pilots compared with QGIS 3.44.17 on six workloads](glidegis/visuals/overview.en.svg)](glidegis/visuals/README.md)
 
-[All charts and both posters](raster-flow/visuals/README.md) · [123 comparisons as CSV](raster-flow/visuals/measurements.csv)
+[All charts and both posters](glidegis/visuals/README.md) · [123 comparisons as CSV](glidegis/visuals/measurements.csv)
 
 These historical Windows pilots were measured against stock QGIS. The Raster pilot reached 4.72× on the first large view of twelve GeoTIFFs and 1.35× on a repeat. The benefit varies with the task and cache state.
 
@@ -45,22 +52,22 @@ A user can pan again before the previous map has finished rendering. This branch
 | [Processing](src/analysis/processing/qgsalgorithmjoinbylocation.cpp) | Improve spatial join counting and index selection. Avoid unnecessary attributes for eligible [attribute joins](src/analysis/processing/qgsalgorithmjoinbyattribute.cpp). |
 | Project and feature access | Reduce repeated expression work, XML processing and feature cache lookups. |
 
-The optional [Windows pilot](raster-flow/windows) exposes the two joins in a separate Processing group. A normal build of this branch already includes the changes to the native algorithms. The plugin also contains opt-in GUI controls, with a guarded canvas optimization enabled at high display scaling.
+The optional [Windows pilot](glidegis/windows) exposes the two joins in a separate Processing group. A normal build of this branch already includes the changes to the native algorithms. The plugin also contains opt-in GUI controls, with a guarded canvas optimization enabled at high display scaling.
 
 ## How much did the preview change help?
 
-With twelve overlapping RGB GeoTIFFs and thirteen vector layers, the median longest UI timer gap fell **from 184 ms to 65 ms** in a controlled desktop test. The complete map took **4.39 s instead of 4.75 s**. These measurements compare two consecutive builds of this fork. They describe a particular workload and a small sample. [See the individual runs, methodology and trade-offs](raster-flow/PERFORMANCE.md).
+With twelve overlapping RGB GeoTIFFs and thirteen vector layers, the median longest UI timer gap fell **from 184 ms to 65 ms** in a controlled desktop test. The complete map took **4.39 s instead of 4.75 s**. These measurements compare two consecutive builds of this fork. They describe a particular workload and a small sample. [See the individual runs, methodology and trade-offs](glidegis/PERFORMANCE.md).
 
 The separate experiment with raster overviews changed some output pixels and lengthened a UI pause. **It is excluded from this branch.** The performance changes add no AI service, telemetry or external processing endpoint. Existing QGIS features and plugins retain their own network behavior.
 
 ## Get the source
 
 ```sh
-git clone --branch raster-flow-3.44 --single-branch https://github.com/Kosello/raster-flow-ltr.git
-cd raster-flow-ltr
+git clone --single-branch https://github.com/Kosello/raster-flow-ltr.git GlideGIS
+cd GlideGIS
 ```
 
-Follow the [build guide](raster-flow/BUILD.md) in a clean environment. This repository contains the full upstream source tree with the modifications applied. No application installer, prebuilt pilot DLL, user profile or XXL benchmark imagery is required to review the changes.
+Follow the [build guide](glidegis/BUILD.md) in a clean environment. This repository contains the full upstream source tree with the modifications applied. No application installer, prebuilt pilot DLL, user profile or XXL benchmark imagery is required to review the changes.
 
 For reports, include the commit, OS, Qt and GDAL versions, display scale and steps to reproduce on synthetic or shareable data. Keep credentials, private paths and client projects out of reports.
 

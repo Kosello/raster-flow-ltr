@@ -18,6 +18,7 @@
 #include "qgsabout.h"
 #include "moc_qgsabout.cpp"
 #include "qgsapplication.h"
+#include "glidegisbrand.h"
 #include "qgsauthmethodregistry.h"
 #include "qgsproviderregistry.h"
 #include "qgslogger.h"
@@ -43,6 +44,7 @@ QgsAbout::QgsAbout( QWidget *parent )
   : QgsOptionsDialogBase( QStringLiteral( "about" ), parent, kAboutWindowFlags )
 {
   setupUi( this );
+  GlideGisBrand::setWordmark( qgisIcon, 200 );
   connect( btnQgisUser, &QPushButton::clicked, this, &QgsAbout::btnQgisUser_clicked );
   connect( btnQgisHome, &QPushButton::clicked, this, &QgsAbout::btnQgisHome_clicked );
   connect( btnCopyToClipboard, &QPushButton::clicked, this, &QgsAbout::btnCopyToClipboard_clicked );
@@ -226,8 +228,9 @@ void QgsAbout::setVersion( const QString &v )
 {
   txtVersion->setBackgroundRole( QPalette::NoRole );
   txtVersion->setAutoFillBackground( true );
-  txtVersion->setHtml( v );
-  mVersionString = v;
+  const QString intro = tr( "Independent desktop fork based on QGIS %1" ).arg( Qgis::version() );
+  txtVersion->setHtml( QStringLiteral( "<p><b>GlideGIS</b> &mdash; %1<br><a href='https://github.com/Kosello/raster-flow-ltr'>GlideGIS &middot; GitHub</a></p>" ).arg( intro.toHtmlEscaped() ) + v );
+  mVersionString = QStringLiteral( "GlideGIS - " ) + intro + QStringLiteral( "\n" ) + v;
 }
 
 void QgsAbout::setWhatsNew()

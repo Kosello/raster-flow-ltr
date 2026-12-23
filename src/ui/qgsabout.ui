@@ -17,7 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>About QGIS</string>
+   <string>About GlideGIS</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
@@ -91,7 +91,7 @@
          </property>
          <item>
           <property name="text">
-           <string>About</string>
+           <string>Version</string>
           </property>
          </item>
          <item>
@@ -200,7 +200,7 @@
                 </size>
                </property>
                <property name="pixmap">
-                <pixmap>:/images/icons/qgis-full.png</pixmap>
+                <pixmap>:/images/icons/glidegis-wordmark.svg</pixmap>
                </property>
                <property name="scaledContents">
                 <bool>true</bool>
@@ -232,7 +232,7 @@
            <item>
             <widget class="QLabel" name="label_3">
              <property name="text">
-              <string>QGIS is licensed under the GNU General Public License</string>
+              <string>GlideGIS is based on QGIS and distributed under the GNU General Public License.</string>
              </property>
              <property name="alignment">
               <set>Qt::AlignCenter</set>
