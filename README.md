@@ -2,7 +2,7 @@
 
 **An independent performance fork of [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17).** Development and testing have focused on Windows x64, Qt 5.15.13 and local files.
 
-[Deutsch](raster-flow/README.de.md) · [Charts and posters](raster-flow/visuals/README.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
+[Deutsch](raster-flow/README.de.md) · [Roadmap](ROADMAP.md) · [Charts and posters](raster-flow/visuals/README.md) · [Build and test](raster-flow/BUILD.md) · [Measurements and limitations](raster-flow/PERFORMANCE.md) · [Upstream README](README.upstream.md)
 
 ## Why this repository exists
 
@@ -18,7 +18,7 @@ This fork keeps the QGIS 3.44.17 codebase as a fixed reference for testing chang
 
 **A faster result must still be correct.** We compare final images and data with the reference, track peak memory and repeat runs in alternating order. A shorter render time can hide a longer UI freeze. The [raster overview experiment](raster-flow/PERFORMANCE.md#separate-experiment-and-open-work) shows why we report both. Compatibility with standard QGIS projects and data formats is a design goal. This repository does not introduce a separate project format.
 
-**Next priorities.** Reduce full-resolution raster reads when zoomed out, then profile dense polygon rendering. Any new approach should preserve exact output for detailed work and exports. These are development targets, not promises of a particular speedup on every machine.
+**[Next on the roadmap](ROADMAP.md)** are faster raster previews when zoomed out and profiling dense building polygons. Detailed views and exports must stay accurate.
 
 **AI-assisted development.** This fork was developed with the help of OpenAI Codex. It contributed to code analysis, implementation, automated tests, benchmark evaluation and documentation. These changes do not integrate an AI model or service into QGIS. Please review and test the code before production use.
 

@@ -1,6 +1,6 @@
 # Building Raster Flow LTR
 
-[Project](../README.md) · [Deutsch](README.de.md) · [Performance notes](PERFORMANCE.md)
+[Project](../README.md) · [Deutsch](README.de.md) · [Performance notes](PERFORMANCE.md) · [Roadmap](../ROADMAP.md)
 
 ## 1. Build the application from the fork
 
@@ -24,7 +24,18 @@ Use a dedicated installation prefix and test profile. Keep the executable, QGIS 
 
 ### Validation scope
 
-The pilot was developed against the 3.44.17 x64 Windows runtime with Qt 5.15.13, GDAL 3.13.4, MSVC 14.44 and the Windows 10.0.26100 SDK. The pilot used a locally rebuilt core and a separately compiled Processing provider. All 27 core files and three modified analysis files were checked against that source set before publication. The fork adds dated source notices. The optional provider was rebuilt from this checkout and exercised with 254 regression checks. A clean, complete CMake build of the whole fork and the full upstream test suite have not been verified. Linux, macOS and Qt 6 builds are unverified.
+The pilot was developed against the 3.44.17 x64 Windows runtime with Qt 5.15.13, GDAL 3.13.4, MSVC 14.44 and the Windows 10.0.26100 SDK. The pilot used a locally rebuilt core and a separately compiled Processing provider. All 27 core files and three modified analysis files were checked against that source set before publication. The fork adds dated source notices.
+
+A later clean checkout of [9b41d28](https://github.com/Kosello/raster-flow-ltr/commit/9b41d28ed56ddba2134ff37f730e24dbf6356316) built and installed locally with CMake and Ninja in Release mode on Windows x64. The build included Desktop, PyQGIS, Processing, 3D and tests. QGIS Server was disabled.
+
+| Local check | Result |
+| --- | --- |
+| [Preview and cancellation fixtures](tests) | All 56 image and metadata comparisons matched the earlier pilot references. All 24 cancellation checks passed. |
+| Joins | 254 checks passed with the optimized native algorithms and the separately built Windows provider. The reference comparison accounts for the intentional match-count correction. |
+| Offscreen desktop | Opened the synthetic 25-layer map with all twelve GeoTIFFs, zoomed, panned and exited. |
+| Selected CTest entries | **132 passed, 33 failed** out of 165, including a source-tree status check. The full upstream suite was not run. |
+
+Some tests also failed against stock QGIS. The official Windows binary looked for some reference images at a build-time path missing on the test machine. A comparable unmodified build is needed to classify the remaining failures. Linux, macOS and Qt 6 builds remain unverified. See the [roadmap](../ROADMAP.md) for the next checks.
 
 ## 2. Run the synthetic canvas checks
 

@@ -2,7 +2,7 @@
 
 Raster Flow LTR ist ein unabhängiger, experimenteller Fork von [QGIS 3.44.17](https://github.com/qgis/QGIS/tree/final-3_44_17). Der Schwerpunkt liegt auf Windows x64 und lokalen Daten. Der Fork ist keine offizielle QGIS-Ausgabe.
 
-[Projektseite](../README.md) · [Diagramme und Poster](visuals/README.de.md) · [Bauanleitung und Tests](BUILD.md) · [Messwerte und Grenzen](PERFORMANCE.md) · [Originaldokumentation](../README.upstream.md)
+[Projektseite](../README.md) · [Roadmap](ROADMAP.de.md) · [Diagramme und Poster](visuals/README.de.md) · [Bauanleitung und Tests](BUILD.md) · [Messwerte und Grenzen](PERFORMANCE.md) · [Originaldokumentation](../README.upstream.md)
 
 ## Wozu gibt es dieses Repository?
 
@@ -18,7 +18,7 @@ QGIS 3.44.17 dient als feste Vergleichsbasis. Das Repository macht die Änderung
 
 **Ein schnelleres Ergebnis muss fachlich stimmen.** Wir vergleichen Endbilder und Daten mit der Referenz, messen Speicherspitzen und wiederholen die Läufe in wechselnder Reihenfolge. Eine Karte kann früher fertig sein und trotzdem die Bedienung länger blockieren. Der [Versuch mit Rasterübersichten](PERFORMANCE.md#separate-experiment-and-open-work) zeigt genau diesen Zielkonflikt. Bestehende QGIS-Projekte und Datenformate sollen kompatibel bleiben. Der Fork führt kein eigenes Projektformat ein.
 
-**Als Nächstes** wollen wir bei kleinen Maßstäben weniger Rasterdaten in voller Auflösung einlesen und danach das Zeichnen dichter Gebäudeebenen untersuchen. Für Detailarbeit und Exporte soll die exakte Darstellung erhalten bleiben. Das sind Entwicklungsziele. Der tatsächliche Nutzen hängt von Projekt und Hardware ab.
+**[Als Nächstes auf der Roadmap](ROADMAP.de.md)** stehen schnellere Rastervorschauen beim Herauszoomen und das Zeichnen dichter Gebäudeebenen. Detailansichten und Exporte sollen exakt bleiben.
 
 **Mit KI weiterentwickelt.** Bei der Weiterentwicklung dieses Forks kam OpenAI Codex zum Einsatz. Die KI unterstützte die Quellcodeanalyse, die Umsetzung der Optimierungen, automatisierte Tests, die Auswertung der Messungen und die Dokumentation. Der Fork fügt QGIS keine KI-Funktion hinzu. Vor dem produktiven Einsatz sollten die Änderungen unabhängig geprüft und mit eigenen Testdaten erprobt werden.
 
@@ -50,7 +50,7 @@ Der Versuch mit zusätzlichen Rasterübersichten ist getrennt dokumentiert. Die 
 2. Die [Bauanleitung](BUILD.md) und die [QGIS-Buildhinweise](../INSTALL.md) für die benötigten Abhängigkeiten lesen. Das GitHub-Quellarchiv muss kompiliert werden.
 3. Ein eigenes Testprofil verwenden und Projektkopien öffnen. Erst die Bildvergleiche prüfen, dann mit eigenen Daten testen. Die vorhandene QGIS-Installation kann parallel erhalten bleiben.
 
-Die Windows-Binärdateien, persönlichen Profile und großen Testbilder sind nicht Bestandteil dieser Veröffentlichung. Ein vollständiger Neubau des GitHub-Quellstands auf allen unterstützten Plattformen steht noch aus.
+Die Windows-Binärdateien, persönlichen Profile und großen Testbilder sind nicht Bestandteil dieser Veröffentlichung. Der Desktop wurde unter Windows x64 neu gebaut. Im [Testbericht](BUILD.md#validation-scope) sind auch die offenen Fehler aufgeführt.
 
 ## Lizenz
 
